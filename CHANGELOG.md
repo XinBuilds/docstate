@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.3.1 - 2026-12-07
+
+- Rewrite the PyPI long description around the problem, a 60-second example, and the checks added in 0.3.0. Install and pre-commit examples now use the current release.
+- Add translated READMEs for Simplified Chinese, Traditional Chinese, Japanese, and Korean. `README.md` stays the PyPI description and links to the other versions.
+- Use absolute GitHub links in the long description so links work on PyPI.
+- No runtime or behavior changes.
+
 ## 0.3.0 - 2026-12-07
 
 - Add `docstate doctor`: per-check coverage, distinct file count, finding counts, and a warning for rules that match zero files. `--json` returns `coverage`, `checks`, and `zero_coverage`.
