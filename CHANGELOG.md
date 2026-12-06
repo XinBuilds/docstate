@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Add a language table to the top of `README.md` and the four translated READMEs, so GitHub shows the available languages immediately. This change is not in the 0.3.1 PyPI metadata.
+
 ## 0.3.1 - 2026-12-07
 
 - Rewrite the PyPI long description around the problem, a 60-second example, and the checks added in 0.3.0. Install and pre-commit examples now use the current release.

@@ -5,7 +5,13 @@
 [![test](https://github.com/XinBuilds/docstate/actions/workflows/test.yml/badge.svg)](https://github.com/XinBuilds/docstate/actions/workflows/test.yml)
 [![PyPI](https://img.shields.io/pypi/v/docstate.svg)](https://pypi.org/project/docstate/)
 
-**其他语言：** [English](https://github.com/XinBuilds/docstate/blob/main/README.md) · [繁體中文](https://github.com/XinBuilds/docstate/blob/main/README.zh-TW.md) · [日本語](https://github.com/XinBuilds/docstate/blob/main/README.ja.md) · [한국어](https://github.com/XinBuilds/docstate/blob/main/README.ko.md)
+| 语言 | README |
+|---|---|
+| English | [README.md](https://github.com/XinBuilds/docstate/blob/main/README.md) |
+| 简体中文 | 本页 |
+| 繁體中文 | [README.zh-TW.md](https://github.com/XinBuilds/docstate/blob/main/README.zh-TW.md) |
+| 日本語 | [README.ja.md](https://github.com/XinBuilds/docstate/blob/main/README.ja.md) |
+| 한국어 | [README.ko.md](https://github.com/XinBuilds/docstate/blob/main/README.ko.md) |
 
 一个状态页写 28 次运行，JSON 里是 31。页面看起来仍然是最新的，所以没人发现。`docstate` 用 JSON 渲染标记块，并在 CI 里检查。两边对不上时，`check --strict` 退出 1，打印文件、行号、期望值和实际值。
 

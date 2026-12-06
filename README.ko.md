@@ -5,7 +5,13 @@ Markdown에 적힌 사실을 JSON에서 생성하고, 사본이 어긋나면 빌
 [![test](https://github.com/XinBuilds/docstate/actions/workflows/test.yml/badge.svg)](https://github.com/XinBuilds/docstate/actions/workflows/test.yml)
 [![PyPI](https://img.shields.io/pypi/v/docstate.svg)](https://pypi.org/project/docstate/)
 
-**다른 언어:** [English](https://github.com/XinBuilds/docstate/blob/main/README.md) · [简体中文](https://github.com/XinBuilds/docstate/blob/main/README.zh-CN.md) · [繁體中文](https://github.com/XinBuilds/docstate/blob/main/README.zh-TW.md) · [日本語](https://github.com/XinBuilds/docstate/blob/main/README.ja.md)
+| 언어 | README |
+|---|---|
+| English | [README.md](https://github.com/XinBuilds/docstate/blob/main/README.md) |
+| 简体中文 | [README.zh-CN.md](https://github.com/XinBuilds/docstate/blob/main/README.zh-CN.md) |
+| 繁體中文 | [README.zh-TW.md](https://github.com/XinBuilds/docstate/blob/main/README.zh-TW.md) |
+| 日本語 | [README.ja.md](https://github.com/XinBuilds/docstate/blob/main/README.ja.md) |
+| 한국어 | 이 페이지 |
 
 상태 페이지에는 "28회"라고 적혀 있습니다. JSON에는 31이 들어 있습니다. 페이지는 최신처럼 보이기 때문에 아무도 눈치채지 못합니다. `docstate`는 JSON에서 마커로 감싼 블록을 생성하고 CI에서 검사합니다. 두 값이 다르면 `check --strict`가 종료 코드 1로 파일, 줄, 기대값, 실제 값을 출력합니다.
 

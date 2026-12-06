@@ -5,7 +5,13 @@ Keep the facts in your Markdown generated from JSON, and fail the build when a c
 [![test](https://github.com/XinBuilds/docstate/actions/workflows/test.yml/badge.svg)](https://github.com/XinBuilds/docstate/actions/workflows/test.yml)
 [![PyPI](https://img.shields.io/pypi/v/docstate.svg)](https://pypi.org/project/docstate/)
 
-**Read this in:** [简体中文](https://github.com/XinBuilds/docstate/blob/main/README.zh-CN.md) · [繁體中文](https://github.com/XinBuilds/docstate/blob/main/README.zh-TW.md) · [日本語](https://github.com/XinBuilds/docstate/blob/main/README.ja.md) · [한국어](https://github.com/XinBuilds/docstate/blob/main/README.ko.md)
+| Language | README |
+|---|---|
+| English | This page |
+| 简体中文 | [README.zh-CN.md](https://github.com/XinBuilds/docstate/blob/main/README.zh-CN.md) |
+| 繁體中文 | [README.zh-TW.md](https://github.com/XinBuilds/docstate/blob/main/README.zh-TW.md) |
+| 日本語 | [README.ja.md](https://github.com/XinBuilds/docstate/blob/main/README.ja.md) |
+| 한국어 | [README.ko.md](https://github.com/XinBuilds/docstate/blob/main/README.ko.md) |
 
 A status page says 28 runs. The JSON file says 31. The page still looks current, so nobody notices. `docstate` renders the marked block from JSON and checks it in CI. When the two disagree, `check --strict` exits 1 and prints the file, line, expected value, and actual value.
 

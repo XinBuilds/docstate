@@ -5,7 +5,13 @@ Markdown に書いた事実を JSON から生成し、写しがずれたらビ�
 [![test](https://github.com/XinBuilds/docstate/actions/workflows/test.yml/badge.svg)](https://github.com/XinBuilds/docstate/actions/workflows/test.yml)
 [![PyPI](https://img.shields.io/pypi/v/docstate.svg)](https://pypi.org/project/docstate/)
 
-**他の言語：** [English](https://github.com/XinBuilds/docstate/blob/main/README.md) · [简体中文](https://github.com/XinBuilds/docstate/blob/main/README.zh-CN.md) · [繁體中文](https://github.com/XinBuilds/docstate/blob/main/README.zh-TW.md) · [한국어](https://github.com/XinBuilds/docstate/blob/main/README.ko.md)
+| 言語 | README |
+|---|---|
+| English | [README.md](https://github.com/XinBuilds/docstate/blob/main/README.md) |
+| 简体中文 | [README.zh-CN.md](https://github.com/XinBuilds/docstate/blob/main/README.zh-CN.md) |
+| 繁體中文 | [README.zh-TW.md](https://github.com/XinBuilds/docstate/blob/main/README.zh-TW.md) |
+| 日本語 | このページ |
+| 한국어 | [README.ko.md](https://github.com/XinBuilds/docstate/blob/main/README.ko.md) |
 
 ステータスページには「28 回」と書いてある。JSON は 31。ページは最新に見えるので、誰も気づかない。`docstate` は JSON からマーカーで囲んだブロックを生成し、CI で照合します。食い違えば `check --strict` は終了コード 1 で、ファイル、行、期待値、実際の値を出力します。
 
