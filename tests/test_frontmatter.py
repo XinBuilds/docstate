@@ -164,6 +164,18 @@ def test_freshness_globs_use_sibling_changelog(tmp_path):
     }
 
 
+def test_freshness_missing_changelog_severity(tmp_path):
+    doc = write(tmp_path / "README.md", "---\nlast_reviewed: 2026-12-06\n---\n")
+    missing = tmp_path / "CHANGELOG.md"
+    base = {"doc": doc, "doc_rel": "README.md", "field": "last_reviewed", "changelog": missing, "changelog_rel": "CHANGELOG.md"}
+    warn = _freshness_findings(FreshnessRule(**base), tmp_path)
+    assert [finding.severity for finding in warn] == ["warning"]
+    error = _freshness_findings(FreshnessRule(**base, missing_changelog="error"), tmp_path)
+    assert [finding.severity for finding in error] == ["error"]
+    ignore = _freshness_findings(FreshnessRule(**base, missing_changelog="ignore"), tmp_path)
+    assert ignore == []
+
+
 def test_config_runs_frontmatter_and_freshness(copy_fixture):
     root = copy_fixture("frontmatter")
     config = load_config(root / "docstate.toml")

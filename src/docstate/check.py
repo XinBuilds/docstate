@@ -371,15 +371,17 @@ def _freshness_findings(rule: FreshnessRule, base: Path) -> list[Finding]:
         try:
             text = changelog.read_text(encoding="utf-8-sig")
         except FileNotFoundError:
-            findings.append(
-                Finding(
-                    kind="freshness",
-                    path=doc_rel,
-                    line=frontmatter.line(rule.field),
-                    field=rule.field,
-                    message=f"changelog not found: {changelog_rel}",
+            if rule.missing_changelog != "ignore":
+                findings.append(
+                    Finding(
+                        kind="freshness",
+                        path=doc_rel,
+                        line=frontmatter.line(rule.field),
+                        field=rule.field,
+                        severity=_severity(rule.missing_changelog),
+                        message=f"changelog not found: {changelog_rel}",
+                    )
                 )
-            )
             continue
         except OSError as exc:
             fail("FILE_READ", f"cannot read changelog: {exc}", path=changelog_rel)
@@ -387,15 +389,17 @@ def _freshness_findings(rule: FreshnessRule, base: Path) -> list[Finding]:
             fail("FILE_ENCODING", f"changelog is not UTF-8: {exc}", path=changelog_rel)
         dates = CHANGELOG_DATE_RE.findall(text)
         if not dates:
-            findings.append(
-                Finding(
-                    kind="freshness",
-                    path=changelog_rel,
-                    line=1,
-                    field=rule.field,
-                    message="no dated heading found in changelog",
+            if rule.missing_changelog != "ignore":
+                findings.append(
+                    Finding(
+                        kind="freshness",
+                        path=changelog_rel,
+                        line=1,
+                        field=rule.field,
+                        severity=_severity(rule.missing_changelog),
+                        message="no dated heading found in changelog",
+                    )
                 )
-            )
             continue
         newest = max(dates)
         if value < newest:

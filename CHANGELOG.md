@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.2.6 - 2026-12-06
+
+- Add `missing_changelog = "warn" | "error" | "ignore"` to `[[check.freshness]]` (default `warn`). It applies when the changelog file is missing or has no dated heading.
+- Stale dates, missing date fields, and invalid date formats stay errors. "Cannot compare" is visible without failing `--strict`; "document is behind" still fails.
+
 ## 0.2.5 - 2026-12-06
 
 - Add `docs` to `[[check.freshness]]`: one rule can cover many documents. The `changelog` path is resolved relative to each document's directory, and a missing changelog is a finding.

@@ -58,6 +58,7 @@ class FreshnessRule:
     changelog_rel: str
     docs: tuple[Path, ...] = ()
     changelog_template: str = ""
+    missing_changelog: str = "warn"
 
 
 @dataclass(frozen=True)
@@ -316,9 +317,17 @@ def _parse_freshness_rules(base: Path, raw: object) -> list[FreshnessRule]:
         if not isinstance(item, dict):
             fail("CFG_SCHEMA", f"check.freshness[{index}] must be a table")
         _reject_unknown(
-            item, {"doc", "docs", "exclude", "field", "changelog"}, f"check.freshness[{index}]"
+            item,
+            {"doc", "docs", "exclude", "field", "changelog", "missing_changelog"},
+            f"check.freshness[{index}]",
         )
         field_name = _validate_field(item.get("field"), f"check.freshness[{index}].field")
+        missing_changelog = _enum(
+            item.get("missing_changelog"),
+            {"ignore", "warn", "error"},
+            f"check.freshness[{index}].missing_changelog",
+            "warn",
+        )
         has_doc = item.get("doc") is not None
         has_docs = item.get("docs") is not None
         if has_doc == has_docs:
@@ -337,6 +346,7 @@ def _parse_freshness_rules(base: Path, raw: object) -> list[FreshnessRule]:
                     field=field_name,
                     changelog=changelog,
                     changelog_rel=_relative(base, changelog),
+                    missing_changelog=missing_changelog,
                 )
             )
             continue
@@ -366,6 +376,7 @@ def _parse_freshness_rules(base: Path, raw: object) -> list[FreshnessRule]:
                 changelog_rel="",
                 docs=tuple(_expand_check_files(base, patterns, [], exclude)),
                 changelog_template=template,
+                missing_changelog=missing_changelog,
             )
         )
     return rules
