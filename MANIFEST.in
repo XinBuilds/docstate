@@ -1,0 +1,5 @@
+include CHANGELOG.md
+recursive-include examples *
+recursive-include templates *
+recursive-include tests *.py
+recursive-include tests/fixtures *

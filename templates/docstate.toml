@@ -1,0 +1,17 @@
+version = 1
+dialect = "scalar-v1"
+
+[[facts]]
+id = "status"
+path = "facts/status.json"
+
+[[blocks]]
+id = "status-summary"
+file = "docs/status.md"
+facts = "status"
+template = "templates/status.md"
+
+[check]
+files = ["docs/**/*.md", "README.md"]
+exclude = []
+
