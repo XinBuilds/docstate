@@ -43,7 +43,7 @@ Do not merge, rebase, or force-push just to make the error disappear.
 
 ## Release checklist
 
-Use `X.Y.Z` below; the current release is `0.2.6`.
+Use `X.Y.Z` below; the current release is `0.2.7`.
 
 1. Sync: `git pull --ff-only && git fetch --tags`.
 2. Bump `__version__ = "X.Y.Z"` in `src/docstate/__init__.py`. This is the only version literal; `pyproject.toml` reads it.
@@ -125,4 +125,4 @@ Do not move or delete a published tag; consumers may already use it. Fix the pro
 
 ## What CI checks
 
-`.github/workflows/test.yml` runs tests on Python 3.11, 3.12, and 3.13, builds the wheel and sdist, installs the wheel, runs `docstate --version`, and runs `check --strict` against `examples/basic`. A red run on the release commit blocks the release.
+`.github/workflows/test.yml` runs tests on Python 3.11, 3.12, and 3.13 (Ubuntu), builds the wheel and sdist, installs the wheel, runs `docstate --version`, and runs `check --strict` against `examples/basic`. A red run on the release commit blocks the release. The `windows-latest` jobs are a probe: they report results but do not block, and Windows is not claimed as supported until they pass.

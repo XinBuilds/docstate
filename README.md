@@ -154,8 +154,9 @@ For automation, `docstate check --json` prints one JSON object instead of text:
 
 ```json
 {
-  "files": 0,
-  "blocks": 0,
+  "files": 340,
+  "blocks": 2,
+  "coverage": {"blocks": 2, "frontmatter": 336, "freshness": 58},
   "counts": {"error": 0, "warning": 2},
   "findings": [
     {
@@ -173,6 +174,8 @@ For automation, `docstate check --json` prints one JSON object instead of text:
   ]
 }
 ```
+
+`files` counts distinct documents examined across every configured check. `blocks` counts generated blocks compared. `coverage` breaks the same work down per check; only checks present in the config appear. A config that uses only `frontmatter` or `freshness` reports `"blocks": 0` but a non-zero `files` and `frontmatter` / `freshness` count.
 
 ## Error codes
 
@@ -258,7 +261,7 @@ severity = "warn"
 - Both rules accept `severity = "warn" | "error"`. Use `warn` while migrating a project, then switch to `error` when the baseline is clean.
 - `[check.anchors]` needs the `git` binary and a readable repository. `repo` and `paths` are resolved like fact paths; `repo` may live outside the config directory.
 
-## Limits in v0.1
+## Limits
 
 - Link checking covers inline relative file links (`[text](path)`, `![alt](path)`) only. Reference-style links, HTML links, wikilinks, anchors, absolute paths, and external URLs are not checked. Run a separate [`lychee`](https://lychee.cli.rs/) pass for those.
 - `check` never touches the network.
@@ -267,7 +270,23 @@ severity = "warn"
 - Generated blocks contain no timestamps. Use your VCS commit time when you need one.
 - There is no lock file or concurrent-render protection. Do not run `render` against the same tree in parallel.
 - `docstate` guarantees that Markdown equals JSON. It does not check that JSON equals reality.
-- Windows is untested; macOS and Linux are the supported v0.1 targets.
+- Windows is untested; macOS and Linux are the supported targets.
+
+## Roadmap
+
+Work is gated on real use rather than a release calendar. A capability moves into implementation when a concrete template or CI setup needs it; see [Limits](#limits) for what is deliberately out of scope.
+
+| Area | Status | Trigger to start |
+| --- | --- | --- |
+| Windows support | Probe | CI runs the suite on `windows-latest`; support is claimed only if it passes there |
+| Conditional blocks (`if`) | Waiting | A real template must show a section only when a value exists |
+| More template syntax (nested loops, filters, indexing) | Not planned | Repeated hand-written Markdown that `for` cannot express |
+| Changed-files scope (`check --changed`) | Not planned | A full check becomes slow enough to hurt pre-commit |
+| Concurrent-render protection (lock file) | Not planned | Two writers run against the same tree |
+| External-link, anchor, and wikilink checks | Out of scope | Use lychee or your wiki's own linter |
+| GitHub Action / SARIF annotations | Waiting | An external CI user needs inline annotations |
+| Adoption helper (`init`) | Not planned | A second project needs generated blocks and the setup cost is measured |
+| Validating the JSON producer | Out of scope | Test the script that produces the JSON |
 
 ## Development
 

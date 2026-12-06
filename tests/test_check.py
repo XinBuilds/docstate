@@ -15,10 +15,11 @@ def test_clean_after_render(copy_fixture):
     root = copy_fixture("basic")
     config = load_config(root / "docstate.toml")
     render_project(config)
-    findings, files, blocks = check_project(config)
-    assert findings == []
-    assert files == 1
-    assert blocks == 1
+    result = check_project(config)
+    assert result.findings == []
+    assert result.files == 3
+    assert result.blocks == 1
+    assert result.coverage == {"blocks": 1}
 
 
 def test_drift_and_strict_exit(copy_fixture, capsys):
@@ -30,7 +31,7 @@ def test_drift_and_strict_exit(copy_fixture, capsys):
         status.read_text(encoding="utf-8").replace("真实 run：28", "真实 run：27"),
         encoding="utf-8",
     )
-    findings, _, _ = check_project(config)
+    findings = check_project(config).findings
     assert len(findings) == 1
     assert findings[0].kind == "drift"
     assert findings[0].line == 4
@@ -50,7 +51,7 @@ def test_broken_relative_link(copy_fixture):
     (root / "docs" / "guide.md").write_text(
         "# Guide\n\n[missing](missing.md)\n", encoding="utf-8"
     )
-    findings, _, _ = check_project(config)
+    findings = check_project(config).findings
     assert [finding.kind for finding in findings] == ["link"]
     assert findings[0].target == "missing.md"
 
@@ -70,6 +71,9 @@ def test_check_json_output(copy_fixture, capsys):
     assert payload["counts"] == {"error": 1, "warning": 0}
     assert payload["findings"][0]["kind"] == "drift"
     assert payload["findings"][0]["severity"] == "error"
+    assert payload["files"] == 3
+    assert payload["blocks"] == 1
+    assert payload["coverage"] == {"blocks": 1}
 
     assert main(["check", "--config", str(root / "docstate.toml"), "--strict", "--json"]) == 1
 
@@ -84,7 +88,7 @@ def test_markers_in_fences_do_not_create_drift(copy_fixture):
         + "\n```markdown\n<!-- BEGIN GENERATED: status-summary -->\nSHOULD_NOT_RUN\n<!-- END GENERATED: status-summary -->\n```\n",
         encoding="utf-8",
     )
-    findings, _, _ = check_project(config)
+    findings = check_project(config).findings
     assert findings == []
 
 

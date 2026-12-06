@@ -182,7 +182,11 @@ def test_config_runs_frontmatter_and_freshness(copy_fixture):
     assert config.frontmatter is not None
     assert len(config.freshness) == 1
 
-    findings, _, _ = check_project(config)
+    result = check_project(config)
+    findings = result.findings
+    assert result.files == 3
+    assert result.blocks == 0
+    assert result.coverage == {"frontmatter": 3, "freshness": 1}
     fields = {(finding.path, finding.field) for finding in findings}
     assert ("docs/bad.md", "status") in fields
     assert ("docs/bad.md", "project_stage") in fields

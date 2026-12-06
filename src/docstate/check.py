@@ -57,6 +57,14 @@ class Finding:
         }
 
 
+@dataclass(frozen=True)
+class CheckResult:
+    findings: list[Finding]
+    files: int
+    blocks: int
+    coverage: dict[str, int]
+
+
 def _compare_block(item: BlockRender, display: str) -> Finding | None:
     expected = item.expected.lines
     actual = item.span.content_lines
@@ -508,10 +516,14 @@ def _forbidden_findings(rule: ForbiddenRule, base: Path) -> list[Finding]:
     return findings
 
 
-def check_project(config: Config) -> tuple[list[Finding], int, int]:
+def check_project(config: Config) -> CheckResult:
     prepared: list[PreparedFile] = prepare(config)
     findings: list[Finding] = []
     block_count = 0
+    examined: set[Path] = {item.path for item in prepared}
+    coverage: dict[str, int] = {}
+    if config.blocks:
+        coverage["blocks"] = len(prepared)
     for item in prepared:
         for block_render in item.block_renders:
             block_count += 1
@@ -519,20 +531,39 @@ def check_project(config: Config) -> tuple[list[Finding], int, int]:
             if finding:
                 findings.append(finding)
 
+    examined.update(config.check_files)
     for path in config.check_files:
         display = path.relative_to(config.base).as_posix()
         findings.extend(_scan_links(path, display))
 
     if config.frontmatter:
+        examined.update(config.frontmatter.files)
+        coverage["frontmatter"] = len(config.frontmatter.files)
         findings.extend(_frontmatter_findings(config.frontmatter, config.base))
         findings.extend(_status_findings(config.frontmatter, config.base))
+    freshness_docs = 0
     for rule in config.freshness:
+        docs = [rule.doc] if rule.doc is not None else list(rule.docs)
+        examined.update(docs)
+        freshness_docs += len(docs)
         findings.extend(_freshness_findings(rule, config.base))
+    if freshness_docs:
+        coverage["freshness"] = freshness_docs
+    anchor_files = 0
     for rule in config.anchors:
+        examined.update(rule.files)
+        anchor_files += len(rule.files)
         findings.extend(_anchor_findings(rule, config.base))
+    if anchor_files:
+        coverage["anchors"] = anchor_files
+    forbidden_files = 0
     for rule in config.forbidden:
+        examined.update(rule.files)
+        forbidden_files += len(rule.files)
         findings.extend(_forbidden_findings(rule, config.base))
+    if forbidden_files:
+        coverage["forbidden"] = forbidden_files
 
     findings.sort(key=lambda item: (item.path, item.line, item.block_id))
-    return findings, len(prepared), block_count
+    return CheckResult(findings, len(examined), block_count, coverage)
 

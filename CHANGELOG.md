@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.2.7 - 2026-12-06
+
+- `check --json`: `files` now counts distinct documents examined across all configured checks, not only files containing generated blocks. Add `coverage` with per-check counts (`blocks`, `frontmatter`, `freshness`, `anchors`, `forbidden`) so frontmatter-only configs no longer report `files: 0`.
+- Add a `Roadmap` section to the README: conditional blocks, Windows support, changed-files scope, and other candidates with their activation triggers.
+- Run the test suite on `windows-latest` as a probe; support is claimed only if it passes.
+
 ## 0.2.6 - 2026-12-06
 
 - Add `missing_changelog = "warn" | "error" | "ignore"` to `[[check.freshness]]` (default `warn`). It applies when the changelog file is missing or has no dated heading.

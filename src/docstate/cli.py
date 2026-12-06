@@ -52,25 +52,26 @@ def main(argv: list[str] | None = None) -> int:
             print(f"render: {len(changed)} files changed, {blocks} blocks")
             return 0
 
-        findings, files_count, blocks = check_project(config)
+        result = check_project(config)
         if args.json:
             payload = {
-                "files": files_count,
-                "blocks": blocks,
+                "files": result.files,
+                "blocks": result.blocks,
+                "coverage": result.coverage,
                 "counts": {
-                    "error": sum(1 for finding in findings if finding.severity == "error"),
-                    "warning": sum(1 for finding in findings if finding.severity == "warning"),
+                    "error": sum(1 for finding in result.findings if finding.severity == "error"),
+                    "warning": sum(1 for finding in result.findings if finding.severity == "warning"),
                 },
-                "findings": [finding.as_dict() for finding in findings],
+                "findings": [finding.as_dict() for finding in result.findings],
             }
             print(json.dumps(payload, ensure_ascii=False))
             if args.strict and payload["counts"]["error"]:
                 return 1
             return 0
-        for finding in findings:
+        for finding in result.findings:
             print(finding.format())
-        print(f"check: {files_count} files, {blocks} blocks; {len(findings)} findings")
-        if args.strict and any(finding.severity == "error" for finding in findings):
+        print(f"check: {result.files} files, {result.blocks} blocks; {len(result.findings)} findings")
+        if args.strict and any(finding.severity == "error" for finding in result.findings):
             return 1
         return 0
     except DocstateError as exc:
