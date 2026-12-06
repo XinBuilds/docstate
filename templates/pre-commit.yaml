@@ -1,0 +1,18 @@
+# Sample pre-commit configuration for a repository that uses docstate.
+# Copy to .pre-commit-config.yaml, then run:
+#   pre-commit install
+#   pre-commit run --all-files
+#
+# This hook assumes `docstate` is already installed and on PATH, for example
+# with pipx. It checks the whole project through docstate.toml, so it runs when
+# Markdown, JSON facts, or the config change.
+
+repos:
+  - repo: local
+    hooks:
+      - id: docstate-check
+        name: docstate check (generated blocks + relative links)
+        entry: docstate check --config docstate.toml --strict
+        language: system
+        files: \.(md|json|toml)$
+        pass_filenames: false

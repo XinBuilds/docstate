@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "docstate"
 dynamic = ["version"]
-description = "Keep status numbers in Markdown generated from JSON"
+description = "Generate Markdown blocks from JSON facts and fail when the document drifts"
 readme = "README.md"
 requires-python = ">=3.11"
 license = "MIT"

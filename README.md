@@ -1,10 +1,10 @@
 # docstate
 
-Keep status numbers in Markdown generated from JSON, and fail when they drift.
+Generate Markdown blocks from JSON facts, and fail when the document drifts from them.
 
 [![test](https://github.com/XinBuilds/docstate/actions/workflows/test.yml/badge.svg)](https://github.com/XinBuilds/docstate/actions/workflows/test.yml)
 
-`docstate` rewrites the content between two HTML comment markers in your Markdown with values rendered from a JSON file. A second command compares the two and exits non-zero on drift, so stale numbers fail CI instead of quietly misleading readers.
+`docstate` rewrites the content between two HTML comment markers in your Markdown with values rendered from a JSON file. A second command compares the two and exits non-zero on drift, so stale facts fail CI instead of quietly misleading readers.
 
 - No runtime dependencies: Python 3.11+ standard library only.
 - Declarative: templates are plain Markdown files and configuration is TOML. No code lives inside documents.
@@ -137,7 +137,7 @@ Errors are printed as `path:line: error[CODE]: message` to stderr.
 
 - Link checking covers inline relative file links (`[text](path)`, `![alt](path)`) only. Reference-style links, HTML links, wikilinks, anchors, absolute paths, and external URLs are not checked. Run a separate [`lychee`](https://lychee.cli.rs/) pass for those.
 - `check` never touches the network.
-- Prose rules are out of scope. Run [`Vale`](https://vale.sh/) separately. Sample `vale.ini` and pre-commit configs are provided in `templates/` as starting points, not as part of the core.
+- Prose rules are out of scope. Run [`Vale`](https://vale.sh/) separately. `templates/vale.ini` and `templates/pre-commit.yaml` are starting points; copy them into your repository and install Vale or pre-commit yourself.
 - Only `scalar-v1` exists. Loops and conditionals are planned for `scalar-v2`; templates never execute code.
 - Generated blocks contain no timestamps. Use your VCS commit time when you need one.
 - There is no lock file or concurrent-render protection. Do not run `render` against the same tree in parallel.
