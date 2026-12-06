@@ -4,6 +4,8 @@
 
 - Reword the tagline: generated blocks from JSON facts, not "status numbers".
 - Add `templates/vale.ini` and `templates/pre-commit.yaml` samples.
+- Add `dialect = "scalar-v2"` with line-oriented `{% for item in array %}` / `{% endfor %}` loops. Loop tags must occupy whole lines; nesting, `if`, indexing, expressions, and function calls are rejected.
+- Add `examples/table/` and a 10-row table fixture; `scalar-v1` rejects loop tags with `LOOP_UNSUPPORTED`.
 
 ## 0.1.0 - 2026-12-06
 

@@ -1,0 +1,15 @@
+version = 1
+dialect = "scalar-v2"
+
+[[facts]]
+id = "snapshot"
+path = "facts/judgments.json"
+
+[[blocks]]
+id = "judgment-table"
+file = "docs/status.md"
+facts = "snapshot"
+template = "templates/judgments.md"
+
+[check]
+files = []

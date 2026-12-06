@@ -28,6 +28,20 @@ def test_render_is_idempotent(copy_fixture):
     assert _hash(root / "docs" / "status.md") == before
 
 
+def test_render_table_rows(copy_fixture):
+    root = copy_fixture("table")
+    config = load_config(root / "docstate.toml")
+    changed, blocks = render_project(config)
+    assert blocks == 1
+    assert [path.name for path in changed] == ["status.md"]
+    text = (root / "docs" / "status.md").read_text(encoding="utf-8")
+    assert "| 美国紧缩预期见顶 | 未转向 |" in text
+    assert "| TOPIX 结构 | 信息项 |" in text
+    assert text.count("| 信息项 |") == 4
+    second, _ = render_project(config)
+    assert second == []
+
+
 def test_bad_markers_do_not_write_any_file(copy_fixture):
     root = copy_fixture("bad-markers")
     config = load_config(root / "docstate.toml")

@@ -9,6 +9,7 @@ Generate Markdown blocks from JSON facts, and fail when the document drifts from
 - No runtime dependencies: Python 3.11+ standard library only.
 - Declarative: templates are plain Markdown files and configuration is TOML. No code lives inside documents.
 - Atomic: `render` validates every target file first and writes nothing if a marker is missing, duplicated, unpaired, or a JSON/template error is found.
+- Table rows: `scalar-v2` repeats a template body for each item in a JSON array.
 - Markdown-aware: markers inside fenced code blocks and YAML frontmatter are ignored.
 - Focused: it checks generated-block equality and inline relative file links. It is not a link checker, a prose linter, or a JSON validator.
 
@@ -18,6 +19,12 @@ Not on PyPI yet. Install the v0.1.0 tag:
 
 ```sh
 pipx install "git+https://github.com/XinBuilds/docstate.git@v0.1.0"
+```
+
+The v0.1.0 Release contains `scalar-v1` only. To use the `scalar-v2` loop, install from `main`:
+
+```sh
+pipx install "git+https://github.com/XinBuilds/docstate.git@main"
 ```
 
 Or install a wheel from the v0.1.0 release:
@@ -63,6 +70,8 @@ examples/basic/
   docs/guide.md              # relative-link target
 ```
 
+For array-driven tables, see `examples/table/`. It uses `dialect = "scalar-v2"` and a `{% for %}` loop.
+
 ## How it works
 
 1. A JSON file holds the facts. Your own script produces it; `docstate` does not validate its calculations.
@@ -99,7 +108,7 @@ To make drift fail in CI, add two steps:
 
 Identifiers match `[A-Za-z0-9][A-Za-z0-9_-]{0,63}`. Paths must be relative and must not escape the config directory, except fact paths, which may point to a read-only JSON file elsewhere. `facts` must end in `.json`; `file` and `template` must end in `.md`. Symlinks are rejected.
 
-## Templates (scalar-v1)
+## Templates
 
 A template is a Markdown file with placeholders:
 
@@ -110,8 +119,23 @@ A template is a Markdown file with placeholders:
 
 - `{{ a.b.c }}` looks up nested keys in the facts object. Missing keys and null values are errors.
 - `{{ key : spec }}` applies Python's format specification, so `{{ status.rate : .4f }}` renders `0.1071`.
-- Booleans render as `true`/`false`. Lists and objects are rejected; templates do not loop or branch in v0.1.
+- Booleans render as `true`/`false`. A scalar placeholder rejects lists and objects.
 - Values are inserted verbatim. Escape HTML yourself when generating HTML documents.
+
+`scalar-v2` adds a line-oriented loop:
+
+```markdown
+| 判断 | 状态 |
+|---|---|
+{% for j in judgments %}
+| {{ j.name }} | {{ j.state }} |
+{% endfor %}
+```
+
+- `{% for %}` and `{% endfor %}` must occupy whole lines. The tag lines are not emitted; the lines between them repeat once per array item.
+- The loop source must be a JSON array. The loop variable joins the lookup scope, so `{{ j }}` reads the item itself and `{{ j.name }}` reads a field.
+- Empty arrays emit no rows. Nested loops are rejected in v0.2; `endfor` without `for` is an error.
+- `scalar-v1` rejects loop tags with `LOOP_UNSUPPORTED`. `if`, indexing, expressions, and function calls are not implemented.
 
 ## Exit codes
 
@@ -131,6 +155,7 @@ Errors are printed as `path:line: error[CODE]: message` to stderr.
 | Facts | `FACTS_READ`, `FACTS_ENCODING`, `FACTS_JSON`, `FACTS_DUPLICATE_KEY`, `FACTS_TYPE` |
 | Markers | `MARKER_MISSING`, `MARKER_UNKNOWN`, `MARKER_DUPLICATE`, `MARKER_NESTED`, `MARKER_UNPAIRED` |
 | Templates and values | `TPL_READ`, `TPL_PLACEHOLDER`, `VALUE_MISSING`, `VALUE_NULL`, `VALUE_NOT_SCALAR`, `FORMAT_INVALID` |
+| Loops (`scalar-v2`) | `LOOP_UNSUPPORTED`, `LOOP_SYNTAX`, `LOOP_NOT_LIST`, `LOOP_UNPAIRED`, `LOOP_NESTED` |
 | Files | `FILE_READ`, `FILE_ENCODING`, `FILE_SYMLINK`, `FILE_WRITE` |
 
 ## Limits in v0.1
@@ -138,7 +163,7 @@ Errors are printed as `path:line: error[CODE]: message` to stderr.
 - Link checking covers inline relative file links (`[text](path)`, `![alt](path)`) only. Reference-style links, HTML links, wikilinks, anchors, absolute paths, and external URLs are not checked. Run a separate [`lychee`](https://lychee.cli.rs/) pass for those.
 - `check` never touches the network.
 - Prose rules are out of scope. Run [`Vale`](https://vale.sh/) separately. `templates/vale.ini` and `templates/pre-commit.yaml` are starting points; copy them into your repository and install Vale or pre-commit yourself.
-- Only `scalar-v1` exists. Loops and conditionals are planned for `scalar-v2`; templates never execute code.
+- `scalar-v2` supports `for` only. `if`, indexing, expressions, and function calls are not implemented; templates never execute code.
 - Generated blocks contain no timestamps. Use your VCS commit time when you need one.
 - There is no lock file or concurrent-render protection. Do not run `render` against the same tree in parallel.
 - `docstate` guarantees that Markdown equals JSON. It does not check that JSON equals reality.
@@ -159,6 +184,7 @@ Layout:
 src/docstate/      cli.py, config.py, render.py, check.py, ...
 tests/             unit and contract tests plus fixtures
 examples/basic/    runnable example used by the test suite
+examples/table/    scalar-v2 table-row example
 templates/         config schema and optional linter samples
 ```
 

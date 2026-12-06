@@ -19,6 +19,12 @@ def test_basic_example_is_in_sync(copy_example, capsys):
     assert "0 findings" in out
 
 
+def test_table_example_is_in_sync(copy_example, capsys):
+    root = copy_example("table")
+    assert main(["check", "--config", str(root / "docstate.toml"), "--strict"]) == 0
+    assert "0 findings" in capsys.readouterr().out
+
+
 def test_basic_example_detects_and_fixes_drift(copy_example, capsys):
     root = copy_example("basic")
     _write_runs(root, 31)

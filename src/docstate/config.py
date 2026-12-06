@@ -8,7 +8,7 @@ from pathlib import Path, PurePosixPath
 from .errors import DocstateError, fail
 
 ID_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$")
-DIALECTS = {"scalar-v1"}
+DIALECTS = {"scalar-v1", "scalar-v2"}
 BUILTIN_EXCLUDES = {".git", "node_modules", ".venv", "dist", "build"}
 
 

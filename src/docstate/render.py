@@ -62,7 +62,13 @@ def _newline_for(text: str) -> str:
     return "\r\n" if "\r\n" in text else "\n"
 
 
-def _render_block(block: Block, span: BlockSpan, facts: dict[str, dict], cache: dict[Path, str]) -> RenderedTemplate:
+def _render_block(
+    block: Block,
+    span: BlockSpan,
+    facts: dict[str, dict],
+    cache: dict[Path, str],
+    dialect: str,
+) -> RenderedTemplate:
     if block.template not in cache:
         try:
             cache[block.template] = block.template.read_text(encoding="utf-8-sig")
@@ -70,7 +76,7 @@ def _render_block(block: Block, span: BlockSpan, facts: dict[str, dict], cache: 
             fail("TPL_READ", f"cannot read template: {exc}", path=block.template_rel)
         except UnicodeDecodeError as exc:
             fail("TPL_READ", f"template is not UTF-8: {exc}", path=block.template_rel)
-    return render_template(cache[block.template], facts[block.fact_id], block.template_rel)
+    return render_template(cache[block.template], facts[block.fact_id], block.template_rel, dialect)
 
 
 def prepare(config: Config) -> list[PreparedFile]:
@@ -96,7 +102,7 @@ def prepare(config: Config) -> list[PreparedFile]:
             span = by_id.get(block.id)
             if span is None:
                 fail("MARKER_MISSING", f"missing block: {block.id}", path=display)
-            expected = _render_block(block, span, facts, template_cache)
+            expected = _render_block(block, span, facts, template_cache, config.dialect)
             block_renders.append(BlockRender(block=block, span=span, expected=expected))
 
         newline = _newline_for(old_text)
