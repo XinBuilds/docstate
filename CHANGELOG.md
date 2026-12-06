@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.2.0 - 2026-12-06
 
 - Reword the tagline: generated blocks from JSON facts, not "status numbers".
 - Add `templates/vale.ini` and `templates/pre-commit.yaml` samples.

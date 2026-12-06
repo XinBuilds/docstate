@@ -43,7 +43,7 @@ Do not merge, rebase, or force-push just to make the error disappear.
 
 ## Release checklist
 
-Use `X.Y.Z` below; the current release is `0.1.0`.
+Use `X.Y.Z` below; the current release is `0.2.0`.
 
 1. Sync: `git pull --ff-only && git fetch --tags`.
 2. Bump `__version__ = "X.Y.Z"` in `src/docstate/__init__.py`. This is the only version literal; `pyproject.toml` reads it.

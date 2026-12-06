@@ -15,22 +15,16 @@ Generate Markdown blocks from JSON facts, and fail when the document drifts from
 
 ## Install
 
-Not on PyPI yet. Install the v0.1.0 tag:
+Not on PyPI yet. Install the v0.2.0 tag:
 
 ```sh
-pipx install "git+https://github.com/XinBuilds/docstate.git@v0.1.0"
+pipx install "git+https://github.com/XinBuilds/docstate.git@v0.2.0"
 ```
 
-The v0.1.0 Release contains `scalar-v1` only. To use the `scalar-v2` loop, install from `main`:
+Or install a wheel from the v0.2.0 release:
 
 ```sh
-pipx install "git+https://github.com/XinBuilds/docstate.git@main"
-```
-
-Or install a wheel from the v0.1.0 release:
-
-```sh
-pip install https://github.com/XinBuilds/docstate/releases/download/v0.1.0/docstate-0.1.0-py3-none-any.whl
+pip install https://github.com/XinBuilds/docstate/releases/download/v0.2.0/docstate-0.2.0-py3-none-any.whl
 ```
 
 Or install from a checkout:
@@ -90,7 +84,7 @@ content here is replaced by render
 To make drift fail in CI, add two steps:
 
 ```yaml
-- run: pipx install "git+https://github.com/XinBuilds/docstate.git@v0.1.0"
+- run: pipx install "git+https://github.com/XinBuilds/docstate.git@v0.2.0"
 - run: docstate check --config docstate.toml --strict
 ```
 
