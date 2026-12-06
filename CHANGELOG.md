@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.2.5 - 2026-12-06
+
+- Add `docs` to `[[check.freshness]]`: one rule can cover many documents. The `changelog` path is resolved relative to each document's directory, and a missing changelog is a finding.
+- `doc` and `docs` are mutually exclusive; `exclude` is allowed with `docs`.
+- Used by the vault's third parallel cell: `check-status-lag.mjs` and the docstate freshness rule must report the same stale / missing-changelog document sets.
+
 ## 0.2.4 - 2026-12-06
 
 - Add `exclude` to `[check.frontmatter]`. Matched files are removed before any frontmatter check, the same way `[[check.forbidden]].exclude` works.

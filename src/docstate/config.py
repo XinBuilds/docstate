@@ -51,11 +51,13 @@ class FrontmatterRule:
 
 @dataclass(frozen=True)
 class FreshnessRule:
-    doc: Path
+    doc: Path | None
     doc_rel: str
     field: str
-    changelog: Path
+    changelog: Path | None
     changelog_rel: str
+    docs: tuple[Path, ...] = ()
+    changelog_template: str = ""
 
 
 @dataclass(frozen=True)
@@ -313,19 +315,57 @@ def _parse_freshness_rules(base: Path, raw: object) -> list[FreshnessRule]:
     for index, item in enumerate(raw):
         if not isinstance(item, dict):
             fail("CFG_SCHEMA", f"check.freshness[{index}] must be a table")
-        _reject_unknown(item, {"doc", "field", "changelog"}, f"check.freshness[{index}]")
-        doc = _resolve_file(base, item.get("doc"), suffix=".md", where=f"check.freshness[{index}].doc")
-        changelog = _resolve_file(
-            base, item.get("changelog"), suffix=".md", where=f"check.freshness[{index}].changelog"
+        _reject_unknown(
+            item, {"doc", "docs", "exclude", "field", "changelog"}, f"check.freshness[{index}]"
         )
         field_name = _validate_field(item.get("field"), f"check.freshness[{index}].field")
+        has_doc = item.get("doc") is not None
+        has_docs = item.get("docs") is not None
+        if has_doc == has_docs:
+            fail("CFG_SCHEMA", f"check.freshness[{index}] needs exactly one of doc or docs")
+        if has_doc:
+            if item.get("exclude") is not None:
+                fail("CFG_SCHEMA", f"check.freshness[{index}].exclude requires docs")
+            doc = _resolve_file(base, item.get("doc"), suffix=".md", where=f"check.freshness[{index}].doc")
+            changelog = _resolve_file(
+                base, item.get("changelog"), suffix=".md", where=f"check.freshness[{index}].changelog"
+            )
+            rules.append(
+                FreshnessRule(
+                    doc=doc,
+                    doc_rel=_relative(base, doc),
+                    field=field_name,
+                    changelog=changelog,
+                    changelog_rel=_relative(base, changelog),
+                )
+            )
+            continue
+        patterns = _list_of_strings(item.get("docs"), f"check.freshness[{index}].docs")
+        if not patterns:
+            fail("CFG_SCHEMA", f"check.freshness[{index}].docs must not be empty")
+        exclude = _list_of_strings(item.get("exclude"), f"check.freshness[{index}].exclude")
+        for value in exclude:
+            _check_pattern(value, f"check.freshness[{index}].exclude")
+        template = item.get("changelog")
+        if not isinstance(template, str) or not template:
+            fail("CFG_SCHEMA", f"check.freshness[{index}].changelog must be a non-empty string")
+        pure = PurePosixPath(template)
+        if pure.is_absolute() or ".." in pure.parts:
+            fail(
+                "CFG_PATH",
+                f"check.freshness[{index}].changelog must be relative and must not contain '..': {template}",
+            )
+        if pure.suffix != ".md":
+            fail("CFG_SCHEMA", f"check.freshness[{index}].changelog must end with .md: {template}")
         rules.append(
             FreshnessRule(
-                doc=doc,
-                doc_rel=_relative(base, doc),
+                doc=None,
+                doc_rel="",
                 field=field_name,
-                changelog=changelog,
-                changelog_rel=_relative(base, changelog),
+                changelog=None,
+                changelog_rel="",
+                docs=tuple(_expand_check_files(base, patterns, [], exclude)),
+                changelog_template=template,
             )
         )
     return rules

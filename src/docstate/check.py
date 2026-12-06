@@ -333,58 +333,82 @@ def _status_findings(rule: FrontmatterRule, base: Path) -> list[Finding]:
     return findings
 
 
-def _freshness_findings(rule: FreshnessRule) -> list[Finding]:
-    frontmatter = _read_frontmatter(rule.doc, rule.doc_rel)
-    value = frontmatter.value(rule.field)
-    if value is None:
-        return [
-            Finding(
-                kind="freshness",
-                path=rule.doc_rel,
-                line=1,
-                field=rule.field,
-                message=f"missing field: {rule.field}",
+def _freshness_findings(rule: FreshnessRule, base: Path) -> list[Finding]:
+    findings: list[Finding] = []
+    targets = [rule.doc] if rule.doc is not None else list(rule.docs)
+    for doc in targets:
+        doc_rel = doc.relative_to(base).as_posix()
+        if rule.doc is not None:
+            changelog = rule.changelog
+            changelog_rel = rule.changelog_rel
+        else:
+            changelog = doc.parent / rule.changelog_template
+            changelog_rel = changelog.relative_to(base).as_posix()
+        frontmatter = _read_frontmatter(doc, doc_rel)
+        value = frontmatter.value(rule.field)
+        if value is None:
+            findings.append(
+                Finding(
+                    kind="freshness",
+                    path=doc_rel,
+                    line=1,
+                    field=rule.field,
+                    message=f"missing field: {rule.field}",
+                )
             )
-        ]
-    if not DATE_RE.match(value):
-        return [
-            Finding(
-                kind="freshness",
-                path=rule.doc_rel,
-                line=frontmatter.line(rule.field),
-                field=rule.field,
-                message=f"date must be YYYY-MM-DD: {value!r}",
+            continue
+        if not DATE_RE.match(value):
+            findings.append(
+                Finding(
+                    kind="freshness",
+                    path=doc_rel,
+                    line=frontmatter.line(rule.field),
+                    field=rule.field,
+                    message=f"date must be YYYY-MM-DD: {value!r}",
+                )
             )
-        ]
-    try:
-        text = rule.changelog.read_text(encoding="utf-8-sig")
-    except OSError as exc:
-        fail("FILE_READ", f"cannot read changelog: {exc}", path=rule.changelog_rel)
-    except UnicodeDecodeError as exc:
-        fail("FILE_ENCODING", f"changelog is not UTF-8: {exc}", path=rule.changelog_rel)
-    dates = CHANGELOG_DATE_RE.findall(text)
-    if not dates:
-        return [
-            Finding(
-                kind="freshness",
-                path=rule.changelog_rel,
-                line=1,
-                field=rule.field,
-                message="no dated heading found in changelog",
+            continue
+        try:
+            text = changelog.read_text(encoding="utf-8-sig")
+        except FileNotFoundError:
+            findings.append(
+                Finding(
+                    kind="freshness",
+                    path=doc_rel,
+                    line=frontmatter.line(rule.field),
+                    field=rule.field,
+                    message=f"changelog not found: {changelog_rel}",
+                )
             )
-        ]
-    newest = max(dates)
-    if value < newest:
-        return [
-            Finding(
-                kind="freshness",
-                path=rule.doc_rel,
-                line=frontmatter.line(rule.field),
-                field=rule.field,
-                message=f"{value} is older than changelog {newest}",
+            continue
+        except OSError as exc:
+            fail("FILE_READ", f"cannot read changelog: {exc}", path=changelog_rel)
+        except UnicodeDecodeError as exc:
+            fail("FILE_ENCODING", f"changelog is not UTF-8: {exc}", path=changelog_rel)
+        dates = CHANGELOG_DATE_RE.findall(text)
+        if not dates:
+            findings.append(
+                Finding(
+                    kind="freshness",
+                    path=changelog_rel,
+                    line=1,
+                    field=rule.field,
+                    message="no dated heading found in changelog",
+                )
             )
-        ]
-    return []
+            continue
+        newest = max(dates)
+        if value < newest:
+            findings.append(
+                Finding(
+                    kind="freshness",
+                    path=doc_rel,
+                    line=frontmatter.line(rule.field),
+                    field=rule.field,
+                    message=f"{value} is older than changelog {newest}",
+                )
+            )
+    return findings
 
 
 def _anchor_findings(rule: AnchorRule, base: Path) -> list[Finding]:
@@ -499,7 +523,7 @@ def check_project(config: Config) -> tuple[list[Finding], int, int]:
         findings.extend(_frontmatter_findings(config.frontmatter, config.base))
         findings.extend(_status_findings(config.frontmatter, config.base))
     for rule in config.freshness:
-        findings.extend(_freshness_findings(rule))
+        findings.extend(_freshness_findings(rule, config.base))
     for rule in config.anchors:
         findings.extend(_anchor_findings(rule, config.base))
     for rule in config.forbidden:

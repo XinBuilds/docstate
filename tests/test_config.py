@@ -115,3 +115,16 @@ def test_frontmatter_exclude_rejects_parent_paths(tmp_path):
     with pytest.raises(DocstateError) as error:
         load_config(config_path)
     assert error.value.code == "CFG_PATH"
+
+
+def test_freshness_requires_exactly_one_of_doc_or_docs(tmp_path):
+    (tmp_path / "README.md").write_text("---\nlast_reviewed: 2026-12-06\n---\n", encoding="utf-8")
+    config_path = tmp_path / "docstate.toml"
+    config_path.write_text(
+        'version = 1\ndialect = "scalar-v1"\n\n[[check.freshness]]\n'
+        'doc = "README.md"\ndocs = ["README.md"]\nfield = "last_reviewed"\nchangelog = "README.md"\n',
+        encoding="utf-8",
+    )
+    with pytest.raises(DocstateError) as error:
+        load_config(config_path)
+    assert error.value.code == "CFG_SCHEMA"

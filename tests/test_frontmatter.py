@@ -126,23 +126,42 @@ def test_freshness_stale_and_current(tmp_path):
     doc = write(tmp_path / "README.md", "---\nlast_reviewed: 2026-11-01\n---\n# doc\n")
     changelog = write(tmp_path / "CHANGELOG.md", "# Log\n\n## 2026-12-06 shipped\n\n## 2026-11-01 started\n")
     stale = FreshnessRule(doc=doc, doc_rel="README.md", field="last_reviewed", changelog=changelog, changelog_rel="CHANGELOG.md")
-    findings = _freshness_findings(stale)
+    findings = _freshness_findings(stale, tmp_path)
     assert len(findings) == 1
     assert "older than changelog 2026-12-06" in findings[0].message
 
     write(doc, "---\nlast_reviewed: 2026-12-06\n---\n# doc\n")
-    assert _freshness_findings(stale) == []
+    assert _freshness_findings(stale, tmp_path) == []
 
 
 def test_freshness_missing_and_invalid(tmp_path):
     changelog = write(tmp_path / "CHANGELOG.md", "## 2026-12-06 shipped\n")
     doc = write(tmp_path / "README.md", "# no frontmatter\n")
     missing = FreshnessRule(doc=doc, doc_rel="README.md", field="last_reviewed", changelog=changelog, changelog_rel="CHANGELOG.md")
-    assert "missing field" in _freshness_findings(missing)[0].message
+    assert "missing field" in _freshness_findings(missing, tmp_path)[0].message
 
     write(doc, "---\nlast_reviewed: yesterday\n---\n# doc\n")
-    invalid = _freshness_findings(missing)[0]
+    invalid = _freshness_findings(missing, tmp_path)[0]
     assert "YYYY-MM-DD" in invalid.message
+
+
+def test_freshness_globs_use_sibling_changelog(tmp_path):
+    write(tmp_path / "a" / "README.md", "---\nlast_reviewed: 2026-11-01\n---\n")
+    write(tmp_path / "a" / "development" / "CHANGELOG.md", "## 2026-12-06 shipped\n")
+    write(tmp_path / "b" / "README.md", "---\nlast_reviewed: 2026-12-06\n---\n")
+    write(tmp_path / "b" / "development" / "CHANGELOG.md", "## 2026-12-01 shipped\n")
+    write(tmp_path / "c" / "README.md", "---\nlast_reviewed: 2026-12-06\n---\n")
+    config_path = write(
+        tmp_path / "docstate.toml",
+        'version = 1\ndialect = "scalar-v1"\n\n[[check.freshness]]\n'
+        'docs = ["*/README.md"]\nfield = "last_reviewed"\nchangelog = "development/CHANGELOG.md"\n',
+    )
+    config = load_config(config_path)
+    findings = _freshness_findings(config.freshness[0], tmp_path)
+    assert {(finding.path, finding.message.split(":")[0]) for finding in findings} == {
+        ("a/README.md", "2026-11-01 is older than changelog 2026-12-06"),
+        ("c/README.md", "changelog not found"),
+    }
 
 
 def test_config_runs_frontmatter_and_freshness(copy_fixture):

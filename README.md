@@ -27,14 +27,14 @@ pipx install docstate
 Pin a version:
 
 ```sh
-pipx install docstate==0.2.4
+pipx install docstate==0.2.5
 ```
 
 Or install from the GitHub tag / release:
 
 ```sh
-pipx install "git+https://github.com/XinBuilds/docstate.git@v0.2.4"
-pip install https://github.com/XinBuilds/docstate/releases/download/v0.2.4/docstate-0.2.4-py3-none-any.whl
+pipx install "git+https://github.com/XinBuilds/docstate.git@v0.2.5"
+pip install https://github.com/XinBuilds/docstate/releases/download/v0.2.5/docstate-0.2.5-py3-none-any.whl
 ```
 
 Or install from a checkout:
@@ -94,7 +94,7 @@ content here is replaced by render
 To make drift fail in CI, add two steps:
 
 ```yaml
-- run: pipx install docstate==0.2.4
+- run: pipx install docstate==0.2.5
 - run: docstate check --config docstate.toml --strict
 ```
 
@@ -212,6 +212,12 @@ applies_to = ["docs/**/*.md"]
 doc = "docs/README.md"
 field = "last_reviewed"
 changelog = "docs/CHANGELOG.md"
+
+[[check.freshness]]
+docs = ["projects/*/README.md"]
+exclude = ["projects/legacy/**"]
+field = "last_reviewed"
+changelog = "development/CHANGELOG.md"
 ```
 
 Rules:
@@ -221,7 +227,7 @@ Rules:
 - `bom` reports a UTF-8 BOM; `warn` is the default, `ignore` disables it.
 - An owner declares the authoritative value of a field (for example `project_stage`). Other matched documents may omit the field, but if they set it, the value must match the owner.
 - `status_review` uses git. If the working tree changed a file, it compares the file with `HEAD`; otherwise it compares `HEAD` with `HEAD~1`. If the body changed but both the status field and `updated` stayed the same, it reports `status` (warning by default). If the status changed but `updated` did not, it reports an error.
-- `[[check.freshness]]` reports when a date field is older than the newest dated heading in a changelog, or when the field is missing or malformed.
+- `[[check.freshness]]` reports when a date field is older than the newest dated heading in a changelog, or when the field is missing, malformed, or has no changelog. With `docs`, `changelog` is resolved relative to each document's directory and `exclude` filters the matched documents.
 - `status_review = "off"` avoids git entirely. When enabled, the directory must be a git repository; untracked files are skipped.
 
 This is a discipline check, not a semantic verdict. It cannot decide that `status: draft` should have become `decided`; it can only prove the field was not reviewed, is outside the vocabulary, or disagrees with its owner. The status check looks at the working tree or the latest commit, not the whole history.
