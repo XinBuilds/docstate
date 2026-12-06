@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import argparse
+import json
 import sys
 from importlib import metadata
 
@@ -30,6 +31,7 @@ def _parser() -> argparse.ArgumentParser:
     check_parser = subparsers.add_parser("check", help="check blocks and relative links")
     check_parser.add_argument("--config", default="docstate.toml", help="path to docstate.toml")
     check_parser.add_argument("--strict", action="store_true", help="exit 1 when findings exist")
+    check_parser.add_argument("--json", action="store_true", help="print findings as JSON")
     return parser
 
 
@@ -51,6 +53,20 @@ def main(argv: list[str] | None = None) -> int:
             return 0
 
         findings, files_count, blocks = check_project(config)
+        if args.json:
+            payload = {
+                "files": files_count,
+                "blocks": blocks,
+                "counts": {
+                    "error": sum(1 for finding in findings if finding.severity == "error"),
+                    "warning": sum(1 for finding in findings if finding.severity == "warning"),
+                },
+                "findings": [finding.as_dict() for finding in findings],
+            }
+            print(json.dumps(payload, ensure_ascii=False))
+            if args.strict and payload["counts"]["error"]:
+                return 1
+            return 0
         for finding in findings:
             print(finding.format())
         print(f"check: {files_count} files, {blocks} blocks; {len(findings)} findings")

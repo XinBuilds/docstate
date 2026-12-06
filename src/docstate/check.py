@@ -42,6 +42,20 @@ class Finding:
             return f"{self.path}:{self.line}: link: broken target {self.target}"
         return f"{self.path}:{self.line}: {self.severity}[{self.kind}:{self.field}]: {self.message}"
 
+    def as_dict(self) -> dict:
+        return {
+            "severity": self.severity,
+            "kind": self.kind,
+            "path": self.path,
+            "line": self.line,
+            "field": self.field,
+            "message": self.message,
+            "block_id": self.block_id,
+            "expected": self.expected,
+            "actual": self.actual,
+            "target": self.target,
+        }
+
 
 def _compare_block(item: BlockRender, display: str) -> Finding | None:
     expected = item.expected.lines

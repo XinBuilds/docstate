@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.2.3 - 2026-12-06
+
+- Add `docstate check --json`: files, blocks, error/warning counts, and every finding with severity/kind/path/line/field/message.
+- `--strict` still exits 1 only when an error-severity finding exists; warnings remain report-only.
+
 ## 0.2.2 - 2026-12-06
 
 - Add `[[check.anchors]]`: document commit anchors must match a configured external repository and path set, with a behind count on mismatch.

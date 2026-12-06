@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import json
+
 import pytest
 
 from docstate.check import check_project
@@ -51,6 +53,25 @@ def test_broken_relative_link(copy_fixture):
     findings, _, _ = check_project(config)
     assert [finding.kind for finding in findings] == ["link"]
     assert findings[0].target == "missing.md"
+
+
+def test_check_json_output(copy_fixture, capsys):
+    root = copy_fixture("basic")
+    config = load_config(root / "docstate.toml")
+    render_project(config)
+    status = root / "docs" / "status.md"
+    status.write_text(
+        status.read_text(encoding="utf-8").replace("真实 run：28", "真实 run：27"),
+        encoding="utf-8",
+    )
+
+    assert main(["check", "--config", str(root / "docstate.toml"), "--json"]) == 0
+    payload = json.loads(capsys.readouterr().out)
+    assert payload["counts"] == {"error": 1, "warning": 0}
+    assert payload["findings"][0]["kind"] == "drift"
+    assert payload["findings"][0]["severity"] == "error"
+
+    assert main(["check", "--config", str(root / "docstate.toml"), "--strict", "--json"]) == 1
 
 
 def test_markers_in_fences_do_not_create_drift(copy_fixture):

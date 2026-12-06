@@ -17,16 +17,16 @@ Generate Markdown blocks from JSON facts, and fail when the document drifts from
 
 ## Install
 
-Not on PyPI yet. Install the v0.2.2 tag:
+Not on PyPI yet. Install the v0.2.3 tag:
 
 ```sh
-pipx install "git+https://github.com/XinBuilds/docstate.git@v0.2.2"
+pipx install "git+https://github.com/XinBuilds/docstate.git@v0.2.3"
 ```
 
-Or install a wheel from the v0.2.2 release:
+Or install a wheel from the v0.2.3 release:
 
 ```sh
-pip install https://github.com/XinBuilds/docstate/releases/download/v0.2.2/docstate-0.2.2-py3-none-any.whl
+pip install https://github.com/XinBuilds/docstate/releases/download/v0.2.3/docstate-0.2.3-py3-none-any.whl
 ```
 
 Or install from a checkout:
@@ -86,7 +86,7 @@ content here is replaced by render
 To make drift fail in CI, add two steps:
 
 ```yaml
-- run: pipx install "git+https://github.com/XinBuilds/docstate.git@v0.2.2"
+- run: pipx install "git+https://github.com/XinBuilds/docstate.git@v0.2.3"
 - run: docstate check --config docstate.toml --strict
 ```
 
@@ -140,6 +140,30 @@ A template is a Markdown file with placeholders:
 | `0` | No findings. A non-strict `check` also exits `0` when it reports findings. |
 | `1` | `check --strict` found an error-severity finding: drift, a broken relative link, an invalid status, a stage mismatch, or a stale date. Warnings do not fail strict mode. |
 | `2` | Bad config, unreadable or invalid JSON, unpaired/duplicate/nested markers, template or write error. No files are written. |
+
+For automation, `docstate check --json` prints one JSON object instead of text:
+
+```json
+{
+  "files": 0,
+  "blocks": 0,
+  "counts": {"error": 0, "warning": 2},
+  "findings": [
+    {
+      "severity": "warning",
+      "kind": "anchor",
+      "path": "README.md",
+      "line": 12,
+      "field": "external HEAD",
+      "message": "anchor abc1234 does not match HEAD def5678 (behind 1)",
+      "block_id": "",
+      "expected": "",
+      "actual": "",
+      "target": ""
+    }
+  ]
+}
+```
 
 ## Error codes
 
