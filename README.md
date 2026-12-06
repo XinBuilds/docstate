@@ -3,6 +3,7 @@
 Generate Markdown blocks from JSON facts, and fail when the document drifts from them.
 
 [![test](https://github.com/XinBuilds/docstate/actions/workflows/test.yml/badge.svg)](https://github.com/XinBuilds/docstate/actions/workflows/test.yml)
+[![PyPI](https://img.shields.io/pypi/v/docstate.svg)](https://pypi.org/project/docstate/)
 
 `docstate` rewrites the content between two HTML comment markers in your Markdown with values rendered from a JSON file. A second command compares the two and exits non-zero on drift, so stale facts fail CI instead of quietly misleading readers.
 
@@ -17,15 +18,22 @@ Generate Markdown blocks from JSON facts, and fail when the document drifts from
 
 ## Install
 
-Not on PyPI yet. Install the v0.2.3 tag:
+Install from PyPI:
+
+```sh
+pipx install docstate
+```
+
+Pin a version:
+
+```sh
+pipx install docstate==0.2.3
+```
+
+Or install from the GitHub tag / release:
 
 ```sh
 pipx install "git+https://github.com/XinBuilds/docstate.git@v0.2.3"
-```
-
-Or install a wheel from the v0.2.3 release:
-
-```sh
 pip install https://github.com/XinBuilds/docstate/releases/download/v0.2.3/docstate-0.2.3-py3-none-any.whl
 ```
 
@@ -86,7 +94,7 @@ content here is replaced by render
 To make drift fail in CI, add two steps:
 
 ```yaml
-- run: pipx install "git+https://github.com/XinBuilds/docstate.git@v0.2.3"
+- run: pipx install docstate==0.2.3
 - run: docstate check --config docstate.toml --strict
 ```
 

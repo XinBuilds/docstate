@@ -4,6 +4,7 @@
 
 - Add `docstate check --json`: files, blocks, error/warning counts, and every finding with severity/kind/path/line/field/message.
 - `--strict` still exits 1 only when an error-severity finding exists; warnings remain report-only.
+- Published 0.2.3 to PyPI; `pipx install docstate` now works.
 
 ## 0.2.2 - 2026-12-06
 

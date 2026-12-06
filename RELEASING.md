@@ -98,6 +98,20 @@ Use `X.Y.Z` below; the current release is `0.2.3`.
    gh release view vX.Y.Z
    ```
 
+10. Publish to PyPI (first release: 0.2.3):
+
+   ```sh
+   UV_PUBLISH_TOKEN="$(awk -F' *= *' '/^password/ {print $2; exit}' ~/.pypirc)" uv publish dist/docstate-X.Y.Z-py3-none-any.whl dist/docstate-X.Y.Z.tar.gz
+   ```
+
+   The token lives in `~/.pypirc` with mode 600 and username `__token__`. Never echo it. Verify with a clean install:
+
+   ```sh
+   python3 -m venv /tmp/docstate-pypi-check
+   /tmp/docstate-pypi-check/bin/pip install docstate==X.Y.Z
+   /tmp/docstate-pypi-check/bin/docstate --version
+   ```
+
 ## Sync gotchas
 
 - **Tags do not follow `git pull`.** GitHub-created tags stay remote until you run `git fetch --tags`. The `v0.1.0` tag was created by `gh release create` and had to be fetched locally afterwards.
