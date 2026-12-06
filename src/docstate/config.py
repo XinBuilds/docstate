@@ -59,6 +59,26 @@ class FreshnessRule:
 
 
 @dataclass(frozen=True)
+class AnchorRule:
+    files: list[Path]
+    repo: Path
+    repo_rel: str
+    paths: list[str]
+    pattern: re.Pattern[str]
+    require: bool
+    severity: str
+
+
+@dataclass(frozen=True)
+class ForbiddenRule:
+    files: list[Path]
+    patterns: list[re.Pattern[str]]
+    allow: list[Path]
+    allow_rel: list[str]
+    severity: str
+
+
+@dataclass(frozen=True)
 class Config:
     path: Path
     base: Path
@@ -69,6 +89,8 @@ class Config:
     exclude: list[str]
     frontmatter: FrontmatterRule | None
     freshness: list[FreshnessRule]
+    anchors: list[AnchorRule]
+    forbidden: list[ForbiddenRule]
 
 
 def _read_toml(path: Path) -> dict:
@@ -296,6 +318,126 @@ def _parse_freshness_rules(base: Path, raw: object) -> list[FreshnessRule]:
     return rules
 
 
+def _resolve_dir(base: Path, raw: object, where: str) -> Path:
+    if not isinstance(raw, str) or not raw:
+        fail("CFG_SCHEMA", f"{where} must be a non-empty string")
+    candidate = Path(raw)
+    if candidate.is_absolute():
+        fail("CFG_PATH", f"{where} must be relative: {raw}")
+    resolved = (base / candidate).resolve()
+    if not resolved.is_dir():
+        fail("CFG_PATH", f"{where} does not exist or is not a directory: {raw}")
+    return resolved
+
+
+def _compile_pattern(raw: object, where: str) -> re.Pattern[str]:
+    if not isinstance(raw, str) or not raw:
+        fail("CFG_SCHEMA", f"{where} must be a non-empty string")
+    try:
+        return re.compile(raw)
+    except re.error as exc:
+        fail("CFG_SCHEMA", f"{where} is not a valid regular expression: {exc}")
+
+
+def _parse_anchor_rules(base: Path, raw: object) -> list[AnchorRule]:
+    if raw is None:
+        return []
+    if not isinstance(raw, list):
+        fail("CFG_SCHEMA", "check.anchors must be an array of tables")
+    rules: list[AnchorRule] = []
+    for index, item in enumerate(raw):
+        if not isinstance(item, dict):
+            fail("CFG_SCHEMA", f"check.anchors[{index}] must be a table")
+        _reject_unknown(
+            item,
+            {"files", "repo", "paths", "pattern", "require", "severity"},
+            f"check.anchors[{index}]",
+        )
+        files_raw = item.get("files")
+        if files_raw is None:
+            fail("CFG_SCHEMA", f"check.anchors[{index}].files is required")
+        patterns = _list_of_strings(files_raw, f"check.anchors[{index}].files")
+        if not patterns:
+            fail("CFG_SCHEMA", f"check.anchors[{index}].files must not be empty")
+        repo = _resolve_dir(base, item.get("repo"), f"check.anchors[{index}].repo")
+        paths = _list_of_strings(item.get("paths"), f"check.anchors[{index}].paths")
+        pattern = _compile_pattern(
+            item.get("pattern", r"external HEAD[＝=]\s*`?([0-9a-f]{7,40})`?"),
+            f"check.anchors[{index}].pattern",
+        )
+        if pattern.groups != 1:
+            fail("CFG_SCHEMA", f"check.anchors[{index}].pattern must contain exactly one capture group")
+        require = item.get("require", True)
+        if not isinstance(require, bool):
+            fail("CFG_SCHEMA", f"check.anchors[{index}].require must be a boolean")
+        severity = _enum(
+            item.get("severity"), {"warn", "error"}, f"check.anchors[{index}].severity", "error"
+        )
+        rules.append(
+            AnchorRule(
+                files=_expand_check_files(base, patterns, [], []),
+                repo=repo,
+                repo_rel=(
+                    repo.relative_to(base).as_posix()
+                    if repo == base or base in repo.parents
+                    else str(repo)
+                ),
+                paths=paths,
+                pattern=pattern,
+                require=require,
+                severity=severity,
+            )
+        )
+    return rules
+
+
+def _parse_forbidden_rules(base: Path, raw: object) -> list[ForbiddenRule]:
+    if raw is None:
+        return []
+    if not isinstance(raw, list):
+        fail("CFG_SCHEMA", "check.forbidden must be an array of tables")
+    rules: list[ForbiddenRule] = []
+    for index, item in enumerate(raw):
+        if not isinstance(item, dict):
+            fail("CFG_SCHEMA", f"check.forbidden[{index}] must be a table")
+        _reject_unknown(
+            item, {"files", "patterns", "allow", "exclude", "severity"}, f"check.forbidden[{index}]"
+        )
+        files_raw = item.get("files")
+        if files_raw is None:
+            fail("CFG_SCHEMA", f"check.forbidden[{index}].files is required")
+        file_patterns = _list_of_strings(files_raw, f"check.forbidden[{index}].files")
+        if not file_patterns:
+            fail("CFG_SCHEMA", f"check.forbidden[{index}].files must not be empty")
+        patterns_raw = _list_of_strings(item.get("patterns"), f"check.forbidden[{index}].patterns")
+        if not patterns_raw:
+            fail("CFG_SCHEMA", f"check.forbidden[{index}].patterns must not be empty")
+        patterns = [
+            _compile_pattern(value, f"check.forbidden[{index}].patterns")
+            for value in patterns_raw
+        ]
+        allow_raw = _list_of_strings(item.get("allow"), f"check.forbidden[{index}].allow")
+        exclude = _list_of_strings(item.get("exclude"), f"check.forbidden[{index}].exclude")
+        for value in exclude:
+            _check_pattern(value, f"check.forbidden[{index}].exclude")
+        allow: list[Path] = []
+        for value in allow_raw:
+            allow.append(_resolve_file(base, value, suffix=".md", where=f"check.forbidden[{index}].allow"))
+        severity = _enum(
+            item.get("severity"), {"warn", "error"}, f"check.forbidden[{index}].severity", "error"
+        )
+        rules.append(
+            ForbiddenRule(
+                files=_expand_check_files(base, file_patterns, [], exclude),
+                patterns=patterns,
+                allow=allow,
+                allow_rel=[_relative(base, path) for path in allow],
+                severity=severity,
+            )
+        )
+    return rules
+
+
 def load_config(path: str | Path) -> Config:
     config_path = Path(path).resolve()
     data = _read_toml(config_path)
@@ -363,7 +505,9 @@ def load_config(path: str | Path) -> Config:
         check_raw = {}
     if not isinstance(check_raw, dict):
         fail("CFG_SCHEMA", "check must be a table", path=str(config_path))
-    _reject_unknown(check_raw, {"files", "exclude", "frontmatter", "freshness"}, "check")
+    _reject_unknown(
+        check_raw, {"files", "exclude", "frontmatter", "freshness", "anchors", "forbidden"}, "check"
+    )
     files_raw = check_raw.get("files")
     patterns = None if files_raw is None else _list_of_strings(files_raw, "check.files")
     exclude = _list_of_strings(check_raw.get("exclude"), "check.exclude")
@@ -381,7 +525,9 @@ def load_config(path: str | Path) -> Config:
         else None
     )
     freshness = _parse_freshness_rules(base, check_raw.get("freshness"))
-    if not facts and not blocks and frontmatter is None and not freshness:
+    anchors = _parse_anchor_rules(base, check_raw.get("anchors"))
+    forbidden = _parse_forbidden_rules(base, check_raw.get("forbidden"))
+    if not facts and not blocks and frontmatter is None and not freshness and not anchors and not forbidden:
         fail(
             "CFG_SCHEMA",
             "config needs at least one facts/block pair or a check rule",
@@ -398,5 +544,7 @@ def load_config(path: str | Path) -> Config:
         exclude=exclude,
         frontmatter=frontmatter,
         freshness=freshness,
+        anchors=anchors,
+        forbidden=forbidden,
     )
 

@@ -11,21 +11,22 @@ Generate Markdown blocks from JSON facts, and fail when the document drifts from
 - Atomic: `render` validates every target file first and writes nothing if a marker is missing, duplicated, unpaired, or a JSON/template error is found.
 - Table rows: `scalar-v2` repeats a template body for each item in a JSON array.
 - Frontmatter: validate `status` values, owner `project_stage`, and content changes that skipped a status review.
+- Anchors: commit SHAs written in documents must match a configured external repository; live status phrases stay in owner documents.
 - Markdown-aware: markers inside fenced code blocks and YAML frontmatter are ignored.
 - Focused: it checks generated-block equality and inline relative file links. It is not a link checker, a prose linter, or a JSON validator.
 
 ## Install
 
-Not on PyPI yet. Install the v0.2.1 tag:
+Not on PyPI yet. Install the v0.2.2 tag:
 
 ```sh
-pipx install "git+https://github.com/XinBuilds/docstate.git@v0.2.1"
+pipx install "git+https://github.com/XinBuilds/docstate.git@v0.2.2"
 ```
 
-Or install a wheel from the v0.2.1 release:
+Or install a wheel from the v0.2.2 release:
 
 ```sh
-pip install https://github.com/XinBuilds/docstate/releases/download/v0.2.1/docstate-0.2.1-py3-none-any.whl
+pip install https://github.com/XinBuilds/docstate/releases/download/v0.2.2/docstate-0.2.2-py3-none-any.whl
 ```
 
 Or install from a checkout:
@@ -85,7 +86,7 @@ content here is replaced by render
 To make drift fail in CI, add two steps:
 
 ```yaml
-- run: pipx install "git+https://github.com/XinBuilds/docstate.git@v0.2.1"
+- run: pipx install "git+https://github.com/XinBuilds/docstate.git@v0.2.2"
 - run: docstate check --config docstate.toml --strict
 ```
 
@@ -190,6 +191,29 @@ Rules:
 - `status_review = "off"` avoids git entirely. When enabled, the directory must be a git repository; untracked files are skipped.
 
 This is a discipline check, not a semantic verdict. It cannot decide that `status: draft` should have become `decided`; it can only prove the field was not reviewed, is outside the vocabulary, or disagrees with its owner. The status check looks at the working tree or the latest commit, not the whole history.
+
+## Commit anchors and forbidden phrases
+
+```toml
+[[check.anchors]]
+files = ["README.md", "docs/status.md"]
+repo = "../external-repo"
+paths = ["projects/example"]
+pattern = 'external HEAD[＝=]\s*`?([0-9a-f]{7,40})`?'
+require = true
+severity = "error"      # warn | error
+
+[[check.forbidden]]
+files = ["docs/**/*.md"]
+patterns = ["下一步[＝:：]", "待拍板", "当前状态[＝:：]"]
+allow = ["docs/STATUS.md"]
+severity = "warn"
+```
+
+- `[check.anchors]` reads the configured regular expression from each file. The default pattern captures the SHA in `external HEAD=<sha>`. The last anchor must match the latest commit of `repo` limited to `paths`; short and full SHAs both work. A mismatch reports how many commits behind the anchor is. `require = false` allows files without an anchor.
+- `[check.forbidden]` reports the first matching phrase on each line outside the `allow` files. Patterns are regular expressions.
+- Both rules accept `severity = "warn" | "error"`. Use `warn` while migrating a project, then switch to `error` when the baseline is clean.
+- `[check.anchors]` needs the `git` binary and a readable repository. `repo` and `paths` are resolved like fact paths; `repo` may live outside the config directory.
 
 ## Limits in v0.1
 

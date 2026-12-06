@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.2.2 - 2026-12-06
+
+- Add `[[check.anchors]]`: document commit anchors must match a configured external repository and path set, with a behind count on mismatch.
+- Add `[[check.forbidden]]`: forbidden status phrases are reported outside an allow list.
+- Both rules support `severity = "warn" | "error"` for staged migration.
+
 ## 0.2.1 - 2026-12-06
 
 - Add `[check.frontmatter]`: status vocabulary, required fields, BOM reporting, owner `project_stage` consistency, and a git-based status-review check.

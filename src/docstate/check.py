@@ -6,7 +6,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from urllib.parse import unquote
 
-from .config import Config, FreshnessRule, FrontmatterRule
+from .config import AnchorRule, Config, ForbiddenRule, FreshnessRule, FrontmatterRule
 from .errors import fail
 from .frontmatter import parse_frontmatter
 from .render import BlockRender, PreparedFile, prepare
@@ -373,6 +373,99 @@ def _freshness_findings(rule: FreshnessRule) -> list[Finding]:
     return []
 
 
+def _anchor_findings(rule: AnchorRule, base: Path) -> list[Finding]:
+    findings: list[Finding] = []
+    severity = _severity(rule.severity)
+    for path in rule.files:
+        display = path.relative_to(base).as_posix()
+        try:
+            text = path.read_text(encoding="utf-8-sig")
+        except OSError as exc:
+            fail("FILE_READ", f"cannot read anchor file: {exc}", path=display)
+        except UnicodeDecodeError as exc:
+            fail("FILE_ENCODING", f"anchor file is not UTF-8: {exc}", path=display)
+        matches = list(rule.pattern.finditer(text))
+        if not matches:
+            if rule.require:
+                findings.append(
+                    Finding(
+                        kind="anchor",
+                        path=display,
+                        line=1,
+                        field="external HEAD",
+                        severity=severity,
+                        message="no anchor found",
+                    )
+                )
+            continue
+        anchors = [match.group(1) for match in matches]
+        target_result = _git(rule.repo, "log", "-1", "--format=%H", "--", *rule.paths)
+        target = target_result.stdout.strip()
+        if target_result.returncode != 0 or not target:
+            findings.append(
+                Finding(
+                    kind="anchor",
+                    path=display,
+                    line=1,
+                    field="external HEAD",
+                    severity=severity,
+                    message="cannot resolve the repository HEAD",
+                )
+            )
+            continue
+        if any(target.startswith(anchor) or anchor.startswith(target) for anchor in anchors):
+            continue
+        last = anchors[-1]
+        behind_result = _git(rule.repo, "rev-list", "--count", f"{last}..HEAD", "--", *rule.paths)
+        behind = behind_result.stdout.strip() if behind_result.returncode == 0 else ""
+        line = text.count("\n", 0, matches[-1].start()) + 1
+        message = f"anchor {last} does not match HEAD {target[:12]}"
+        if behind:
+            message += f" (behind {behind})"
+        findings.append(
+            Finding(
+                kind="anchor",
+                path=display,
+                line=line,
+                field="external HEAD",
+                severity=severity,
+                message=message,
+            )
+        )
+    return findings
+
+
+def _forbidden_findings(rule: ForbiddenRule, base: Path) -> list[Finding]:
+    findings: list[Finding] = []
+    severity = _severity(rule.severity)
+    allow = set(rule.allow)
+    for path in rule.files:
+        if path in allow:
+            continue
+        display = path.relative_to(base).as_posix()
+        try:
+            text = path.read_text(encoding="utf-8-sig")
+        except OSError as exc:
+            fail("FILE_READ", f"cannot read forbidden-scan file: {exc}", path=display)
+        except UnicodeDecodeError as exc:
+            fail("FILE_ENCODING", f"forbidden-scan file is not UTF-8: {exc}", path=display)
+        for line_number, line in enumerate(text.splitlines(), 1):
+            for pattern in rule.patterns:
+                if pattern.search(line):
+                    findings.append(
+                        Finding(
+                            kind="forbidden",
+                            path=display,
+                            line=line_number,
+                            field=pattern.pattern,
+                            severity=severity,
+                            message=f"forbidden phrase {pattern.pattern!r}",
+                        )
+                    )
+                    break
+    return findings
+
+
 def check_project(config: Config) -> tuple[list[Finding], int, int]:
     prepared: list[PreparedFile] = prepare(config)
     findings: list[Finding] = []
@@ -393,6 +486,10 @@ def check_project(config: Config) -> tuple[list[Finding], int, int]:
         findings.extend(_status_findings(config.frontmatter, config.base))
     for rule in config.freshness:
         findings.extend(_freshness_findings(rule))
+    for rule in config.anchors:
+        findings.extend(_anchor_findings(rule, config.base))
+    for rule in config.forbidden:
+        findings.extend(_forbidden_findings(rule, config.base))
 
     findings.sort(key=lambda item: (item.path, item.line, item.block_id))
     return findings, len(prepared), block_count
