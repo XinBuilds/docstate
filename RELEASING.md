@@ -125,4 +125,4 @@ Do not move or delete a published tag; consumers may already use it. Fix the pro
 
 ## What CI checks
 
-`.github/workflows/test.yml` runs tests on Python 3.11, 3.12, and 3.13 (Ubuntu), builds the wheel and sdist, installs the wheel, runs `docstate --version`, and runs `check --strict` against `examples/basic`. A red run on the release commit blocks the release. The `windows-latest` jobs are a probe: they report results but do not block, and Windows is not claimed as supported until they pass.
+`.github/workflows/test.yml` runs tests on Python 3.11, 3.12, and 3.13 on both `ubuntu-latest` and `windows-latest`, builds the wheel and sdist, installs the wheel, runs `docstate --version`, and runs `check --strict` against `examples/basic`. A red run on the release commit blocks the release.

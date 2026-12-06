@@ -7,8 +7,6 @@ on:
 jobs:
   test:
     runs-on: ${{ matrix.os }}
-    # windows-latest is a probe: results are visible, support is not claimed until it passes.
-    continue-on-error: ${{ matrix.os == 'windows-latest' }}
     strategy:
       fail-fast: false
       matrix:

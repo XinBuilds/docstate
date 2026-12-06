@@ -4,7 +4,7 @@
 
 - `check --json`: `files` now counts distinct documents examined across all configured checks, not only files containing generated blocks. Add `coverage` with per-check counts (`blocks`, `frontmatter`, `freshness`, `anchors`, `forbidden`) so frontmatter-only configs no longer report `files: 0`.
 - Add a `Roadmap` section to the README: conditional blocks, Windows support, changed-files scope, and other candidates with their activation triggers.
-- Run the test suite on `windows-latest` as a probe; support is claimed only if it passes.
+- Run the test suite on `windows-latest`; all three Python versions pass, so Windows is now part of the supported matrix and a red run blocks the release.
 
 ## 0.2.6 - 2026-12-06
 

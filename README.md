@@ -270,7 +270,7 @@ severity = "warn"
 - Generated blocks contain no timestamps. Use your VCS commit time when you need one.
 - There is no lock file or concurrent-render protection. Do not run `render` against the same tree in parallel.
 - `docstate` guarantees that Markdown equals JSON. It does not check that JSON equals reality.
-- Windows is untested; macOS and Linux are the supported targets.
+- Windows is covered by the CI matrix (`windows-latest`, Python 3.11–3.13); macOS and Linux run on `ubuntu-latest`. Paths and line endings on real Windows repositories are still the most likely place for a portability bug, so reports are welcome.
 
 ## Roadmap
 
@@ -278,7 +278,7 @@ Work is gated on real use rather than a release calendar. A capability moves int
 
 | Area | Status | Trigger to start |
 | --- | --- | --- |
-| Windows support | Probe | CI runs the suite on `windows-latest`; support is claimed only if it passes there |
+| Windows support | Done | CI passes on `windows-latest` for Python 3.11–3.13 (2026-12-06) |
 | Conditional blocks (`if`) | Waiting | A real template must show a section only when a value exists |
 | More template syntax (nested loops, filters, indexing) | Not planned | Repeated hand-written Markdown that `for` cannot express |
 | Changed-files scope (`check --changed`) | Not planned | A full check becomes slow enough to hurt pre-commit |
