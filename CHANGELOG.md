@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.2.1 - 2026-12-06
+
+- Add `[check.frontmatter]`: status vocabulary, required fields, BOM reporting, owner `project_stage` consistency, and a git-based status-review check.
+- Add `[[check.freshness]]`: a date field must not be older than the newest dated heading in a configured changelog.
+- `--strict` now fails only on error-severity findings; warnings print but exit 0.
+
 ## 0.2.0 - 2026-12-06
 
 - Reword the tagline: generated blocks from JSON facts, not "status numbers".

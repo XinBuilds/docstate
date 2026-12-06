@@ -1,0 +1,22 @@
+version = 1
+dialect = "scalar-v1"
+
+[check]
+files = []
+
+[check.frontmatter]
+files = ["docs/**/*.md"]
+require = ["status", "last_reviewed"]
+status_values = ["draft", "review", "decided"]
+bom = "ignore"
+status_review = "off"
+
+[[check.frontmatter.owners]]
+owner = "docs/README.md"
+field = "project_stage"
+applies_to = ["docs/**/*.md"]
+
+[[check.freshness]]
+doc = "docs/README.md"
+field = "last_reviewed"
+changelog = "CHANGELOG.md"

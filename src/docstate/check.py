@@ -1,18 +1,22 @@
 from __future__ import annotations
 
 import re
+import subprocess
 from dataclasses import dataclass
 from pathlib import Path
 from urllib.parse import unquote
 
-from .config import Config
+from .config import Config, FreshnessRule, FrontmatterRule
 from .errors import fail
+from .frontmatter import parse_frontmatter
 from .render import BlockRender, PreparedFile, prepare
 from .scan import iter_scan_lines
 
 LINK_RE = re.compile(r"!?\[[^\]]*\]\(([^)]*)\)")
 INLINE_CODE_RE = re.compile(r"`[^`]*`")
 SCHEME_RE = re.compile(r"^[A-Za-z][A-Za-z0-9+.-]*:")
+DATE_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
+CHANGELOG_DATE_RE = re.compile(r"^#{1,6}\s.*?(\d{4}-\d{2}-\d{2})", re.MULTILINE)
 
 
 @dataclass(frozen=True)
@@ -24,6 +28,9 @@ class Finding:
     expected: str = ""
     actual: str = ""
     target: str = ""
+    severity: str = "error"
+    field: str = ""
+    message: str = ""
 
     def format(self) -> str:
         if self.kind == "drift":
@@ -31,7 +38,9 @@ class Finding:
                 f'{self.path}:{self.line}: drift[{self.block_id}]: '
                 f'expected={self.expected!r}; actual={self.actual!r}'
             )
-        return f"{self.path}:{self.line}: link: broken target {self.target}"
+        if self.kind == "link":
+            return f"{self.path}:{self.line}: link: broken target {self.target}"
+        return f"{self.path}:{self.line}: {self.severity}[{self.kind}:{self.field}]: {self.message}"
 
 
 def _compare_block(item: BlockRender, display: str) -> Finding | None:
@@ -106,6 +115,264 @@ def _scan_links(path: Path, display: str) -> list[Finding]:
     return findings
 
 
+def _severity(level: str) -> str:
+    return "warning" if level == "warn" else "error"
+
+
+def _read_frontmatter(path: Path, display: str):
+    try:
+        text = path.read_text(encoding="utf-8")
+    except OSError as exc:
+        fail("FILE_READ", f"cannot read frontmatter file: {exc}", path=display)
+    except UnicodeDecodeError as exc:
+        fail("FILE_ENCODING", f"frontmatter file is not UTF-8: {exc}", path=display)
+    return parse_frontmatter(text)
+
+
+def _frontmatter_findings(rule: FrontmatterRule, base: Path) -> list[Finding]:
+    findings: list[Finding] = []
+    cache: dict[Path, tuple[object, str]] = {}
+
+    def load(path: Path):
+        if path not in cache:
+            display = path.relative_to(base).as_posix()
+            cache[path] = (_read_frontmatter(path, display), display)
+        return cache[path]
+
+    for path in rule.files:
+        frontmatter, display = load(path)
+        if frontmatter.bom and rule.bom != "ignore":
+            findings.append(
+                Finding(
+                    kind="frontmatter",
+                    path=display,
+                    line=1,
+                    field="bom",
+                    severity=_severity(rule.bom),
+                    message="file starts with a UTF-8 BOM",
+                )
+            )
+        if not frontmatter.has_frontmatter:
+            if rule.require:
+                findings.append(
+                    Finding(
+                        kind="frontmatter",
+                        path=display,
+                        line=1,
+                        field="frontmatter",
+                        message="no YAML frontmatter",
+                    )
+                )
+            continue
+        for name in rule.require:
+            if not frontmatter.value(name):
+                findings.append(
+                    Finding(
+                        kind="frontmatter",
+                        path=display,
+                        line=frontmatter.line(name),
+                        field=name,
+                        message=f"missing required field: {name}",
+                    )
+                )
+        status = frontmatter.value(rule.status_field)
+        if rule.status_values and status is not None and status not in rule.status_values:
+            findings.append(
+                Finding(
+                    kind="frontmatter",
+                    path=display,
+                    line=frontmatter.line(rule.status_field),
+                    field=rule.status_field,
+                    message=f"invalid value {status!r}; allowed: {', '.join(rule.status_values)}",
+                )
+            )
+
+    for owner in rule.owners:
+        owner_fm, owner_display = load(owner.owner)
+        owner_value = owner_fm.value(owner.field)
+        if owner_value is None:
+            findings.append(
+                Finding(
+                    kind="frontmatter",
+                    path=owner_display,
+                    line=owner_fm.line(owner.field),
+                    field=owner.field,
+                    message=f"owner is missing field: {owner.field}",
+                )
+            )
+            continue
+        for path in owner.applies_to:
+            if path == owner.owner:
+                continue
+            frontmatter, display = load(path)
+            value = frontmatter.value(owner.field)
+            if value is not None and value != owner_value:
+                findings.append(
+                    Finding(
+                        kind="frontmatter",
+                        path=display,
+                        line=frontmatter.line(owner.field),
+                        field=owner.field,
+                        message=f"{value!r} does not match owner {owner_display} ({owner_value!r})",
+                    )
+                )
+    return findings
+
+
+def _git(root: Path, *args: str) -> subprocess.CompletedProcess[str]:
+    return subprocess.run(
+        ["git", "-C", str(root), *args],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+
+
+def _repo_root(base: Path) -> Path | None:
+    result = _git(base, "rev-parse", "--show-toplevel")
+    if result.returncode != 0:
+        return None
+    return Path(result.stdout.strip())
+
+
+def _git_show(root: Path, revision: str, relative: str) -> str | None:
+    result = _git(root, "show", f"{revision}:{relative}")
+    return result.stdout if result.returncode == 0 else None
+
+
+def _git_dirty(root: Path, relative: str) -> bool | None:
+    result = _git(root, "diff", "--quiet", "HEAD", "--", relative)
+    if result.returncode not in (0, 1):
+        return None
+    return result.returncode == 1
+
+
+def _status_findings(rule: FrontmatterRule, base: Path) -> list[Finding]:
+    if rule.status_review == "off":
+        return []
+    severity = _severity(rule.status_review)
+    root = _repo_root(base)
+    if root is None:
+        return [
+            Finding(
+                kind="status",
+                path=".",
+                line=1,
+                field=rule.status_field,
+                severity=severity,
+                message="status_review is enabled but this directory is not a git repository",
+            )
+        ]
+
+    findings: list[Finding] = []
+    for path in rule.files:
+        display = path.relative_to(base).as_posix()
+        current = _read_frontmatter(path, display)
+        if not current.has_frontmatter:
+            continue
+        try:
+            relative = path.relative_to(root).as_posix()
+        except ValueError:
+            continue
+        head_text = _git_show(root, "HEAD", relative)
+        if head_text is None:
+            continue
+        dirty = _git_dirty(root, relative)
+        if dirty is None:
+            continue
+        if dirty:
+            previous = parse_frontmatter(head_text)
+            where = "working tree"
+        else:
+            previous_text = _git_show(root, "HEAD~1", relative)
+            if previous_text is None:
+                continue
+            previous = parse_frontmatter(previous_text)
+            where = "last commit"
+        if not previous.has_frontmatter:
+            continue
+        body_changed = current.body != previous.body
+        status_changed = current.value(rule.status_field) != previous.value(rule.status_field)
+        updated_changed = current.value(rule.updated_field) != previous.value(rule.updated_field)
+        line = current.line(rule.status_field)
+        if body_changed and not status_changed and not updated_changed:
+            findings.append(
+                Finding(
+                    kind="status",
+                    path=display,
+                    line=line,
+                    field=rule.status_field,
+                    severity=severity,
+                    message=f"body changed in {where} but {rule.status_field} and {rule.updated_field} did not change",
+                )
+            )
+        if status_changed and not updated_changed:
+            findings.append(
+                Finding(
+                    kind="status",
+                    path=display,
+                    line=line,
+                    field=rule.updated_field,
+                    message=f"{rule.status_field} changed but {rule.updated_field} did not",
+                )
+            )
+    return findings
+
+
+def _freshness_findings(rule: FreshnessRule) -> list[Finding]:
+    frontmatter = _read_frontmatter(rule.doc, rule.doc_rel)
+    value = frontmatter.value(rule.field)
+    if value is None:
+        return [
+            Finding(
+                kind="freshness",
+                path=rule.doc_rel,
+                line=1,
+                field=rule.field,
+                message=f"missing field: {rule.field}",
+            )
+        ]
+    if not DATE_RE.match(value):
+        return [
+            Finding(
+                kind="freshness",
+                path=rule.doc_rel,
+                line=frontmatter.line(rule.field),
+                field=rule.field,
+                message=f"date must be YYYY-MM-DD: {value!r}",
+            )
+        ]
+    try:
+        text = rule.changelog.read_text(encoding="utf-8-sig")
+    except OSError as exc:
+        fail("FILE_READ", f"cannot read changelog: {exc}", path=rule.changelog_rel)
+    except UnicodeDecodeError as exc:
+        fail("FILE_ENCODING", f"changelog is not UTF-8: {exc}", path=rule.changelog_rel)
+    dates = CHANGELOG_DATE_RE.findall(text)
+    if not dates:
+        return [
+            Finding(
+                kind="freshness",
+                path=rule.changelog_rel,
+                line=1,
+                field=rule.field,
+                message="no dated heading found in changelog",
+            )
+        ]
+    newest = max(dates)
+    if value < newest:
+        return [
+            Finding(
+                kind="freshness",
+                path=rule.doc_rel,
+                line=frontmatter.line(rule.field),
+                field=rule.field,
+                message=f"{value} is older than changelog {newest}",
+            )
+        ]
+    return []
+
+
 def check_project(config: Config) -> tuple[list[Finding], int, int]:
     prepared: list[PreparedFile] = prepare(config)
     findings: list[Finding] = []
@@ -120,6 +387,12 @@ def check_project(config: Config) -> tuple[list[Finding], int, int]:
     for path in config.check_files:
         display = path.relative_to(config.base).as_posix()
         findings.extend(_scan_links(path, display))
+
+    if config.frontmatter:
+        findings.extend(_frontmatter_findings(config.frontmatter, config.base))
+        findings.extend(_status_findings(config.frontmatter, config.base))
+    for rule in config.freshness:
+        findings.extend(_freshness_findings(rule))
 
     findings.sort(key=lambda item: (item.path, item.line, item.block_id))
     return findings, len(prepared), block_count

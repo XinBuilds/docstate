@@ -54,7 +54,7 @@ def main(argv: list[str] | None = None) -> int:
         for finding in findings:
             print(finding.format())
         print(f"check: {files_count} files, {blocks} blocks; {len(findings)} findings")
-        if findings and args.strict:
+        if args.strict and any(finding.severity == "error" for finding in findings):
             return 1
         return 0
     except DocstateError as exc:

@@ -10,21 +10,22 @@ Generate Markdown blocks from JSON facts, and fail when the document drifts from
 - Declarative: templates are plain Markdown files and configuration is TOML. No code lives inside documents.
 - Atomic: `render` validates every target file first and writes nothing if a marker is missing, duplicated, unpaired, or a JSON/template error is found.
 - Table rows: `scalar-v2` repeats a template body for each item in a JSON array.
+- Frontmatter: validate `status` values, owner `project_stage`, and content changes that skipped a status review.
 - Markdown-aware: markers inside fenced code blocks and YAML frontmatter are ignored.
 - Focused: it checks generated-block equality and inline relative file links. It is not a link checker, a prose linter, or a JSON validator.
 
 ## Install
 
-Not on PyPI yet. Install the v0.2.0 tag:
+Not on PyPI yet. Install the v0.2.1 tag:
 
 ```sh
-pipx install "git+https://github.com/XinBuilds/docstate.git@v0.2.0"
+pipx install "git+https://github.com/XinBuilds/docstate.git@v0.2.1"
 ```
 
-Or install a wheel from the v0.2.0 release:
+Or install a wheel from the v0.2.1 release:
 
 ```sh
-pip install https://github.com/XinBuilds/docstate/releases/download/v0.2.0/docstate-0.2.0-py3-none-any.whl
+pip install https://github.com/XinBuilds/docstate/releases/download/v0.2.1/docstate-0.2.1-py3-none-any.whl
 ```
 
 Or install from a checkout:
@@ -84,7 +85,7 @@ content here is replaced by render
 To make drift fail in CI, add two steps:
 
 ```yaml
-- run: pipx install "git+https://github.com/XinBuilds/docstate.git@v0.2.0"
+- run: pipx install "git+https://github.com/XinBuilds/docstate.git@v0.2.1"
 - run: docstate check --config docstate.toml --strict
 ```
 
@@ -136,7 +137,7 @@ A template is a Markdown file with placeholders:
 | Code | Meaning |
 | --- | --- |
 | `0` | No findings. A non-strict `check` also exits `0` when it reports findings. |
-| `1` | `check --strict` found drift or a broken relative link. |
+| `1` | `check --strict` found an error-severity finding: drift, a broken relative link, an invalid status, a stage mismatch, or a stale date. Warnings do not fail strict mode. |
 | `2` | Bad config, unreadable or invalid JSON, unpaired/duplicate/nested markers, template or write error. No files are written. |
 
 ## Error codes
@@ -151,6 +152,44 @@ Errors are printed as `path:line: error[CODE]: message` to stderr.
 | Templates and values | `TPL_READ`, `TPL_PLACEHOLDER`, `VALUE_MISSING`, `VALUE_NULL`, `VALUE_NOT_SCALAR`, `FORMAT_INVALID` |
 | Loops (`scalar-v2`) | `LOOP_UNSUPPORTED`, `LOOP_SYNTAX`, `LOOP_NOT_LIST`, `LOOP_UNPAIRED`, `LOOP_NESTED` |
 | Files | `FILE_READ`, `FILE_ENCODING`, `FILE_SYMLINK`, `FILE_WRITE` |
+
+Findings are printed as `path:line: error[kind:field]: message` or `warning[...]`. Fatal project errors (exit 2) keep the error-code table above.
+
+## Frontmatter and freshness checks
+
+`check` can also read flat YAML frontmatter. The parser reads scalar `key: value` lines; lists and nested mappings are ignored, and no YAML package is required.
+
+```toml
+[check.frontmatter]
+files = ["docs/**/*.md"]
+require = ["status", "last_reviewed"]
+status_field = "status"
+status_values = ["draft", "review", "decided", "implemented", "superseded", "archived"]
+updated_field = "updated"
+bom = "warn"              # ignore | warn | error
+status_review = "warn"    # off | warn | error
+
+[[check.frontmatter.owners]]
+owner = "docs/README.md"
+field = "project_stage"
+applies_to = ["docs/**/*.md"]
+
+[[check.freshness]]
+doc = "docs/README.md"
+field = "last_reviewed"
+changelog = "docs/CHANGELOG.md"
+```
+
+Rules:
+
+- `require` fields must exist and be non-empty. `status_values`, when set, rejects other values.
+- `bom` reports a UTF-8 BOM; `warn` is the default, `ignore` disables it.
+- An owner declares the authoritative value of a field (for example `project_stage`). Other matched documents may omit the field, but if they set it, the value must match the owner.
+- `status_review` uses git. If the working tree changed a file, it compares the file with `HEAD`; otherwise it compares `HEAD` with `HEAD~1`. If the body changed but both the status field and `updated` stayed the same, it reports `status` (warning by default). If the status changed but `updated` did not, it reports an error.
+- `[[check.freshness]]` reports when a date field is older than the newest dated heading in a changelog, or when the field is missing or malformed.
+- `status_review = "off"` avoids git entirely. When enabled, the directory must be a git repository; untracked files are skipped.
+
+This is a discipline check, not a semantic verdict. It cannot decide that `status: draft` should have become `decided`; it can only prove the field was not reviewed, is outside the vocabulary, or disagrees with its owner. The status check looks at the working tree or the latest commit, not the whole history.
 
 ## Limits in v0.1
 

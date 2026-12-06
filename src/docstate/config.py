@@ -8,6 +8,7 @@ from pathlib import Path, PurePosixPath
 from .errors import DocstateError, fail
 
 ID_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$")
+FIELD_RE = re.compile(r"^[A-Za-z0-9_-]+$")
 DIALECTS = {"scalar-v1", "scalar-v2"}
 BUILTIN_EXCLUDES = {".git", "node_modules", ".venv", "dist", "build"}
 
@@ -29,6 +30,35 @@ class Block:
 
 
 @dataclass(frozen=True)
+class OwnerRule:
+    owner: Path
+    owner_rel: str
+    field: str
+    applies_to: list[Path]
+
+
+@dataclass(frozen=True)
+class FrontmatterRule:
+    files: list[Path]
+    status_field: str
+    status_values: list[str]
+    require: list[str]
+    bom: str
+    status_review: str
+    updated_field: str
+    owners: list[OwnerRule]
+
+
+@dataclass(frozen=True)
+class FreshnessRule:
+    doc: Path
+    doc_rel: str
+    field: str
+    changelog: Path
+    changelog_rel: str
+
+
+@dataclass(frozen=True)
 class Config:
     path: Path
     base: Path
@@ -37,6 +67,8 @@ class Config:
     blocks: list[Block]
     check_files: list[Path]
     exclude: list[str]
+    frontmatter: FrontmatterRule | None
+    freshness: list[FreshnessRule]
 
 
 def _read_toml(path: Path) -> dict:
@@ -160,6 +192,110 @@ def _expand_check_files(
     return sorted(result, key=lambda item: _relative(base, item))
 
 
+def _validate_field(raw: object, where: str) -> str:
+    if not isinstance(raw, str) or not FIELD_RE.fullmatch(raw):
+        fail("CFG_SCHEMA", f"{where} must match {FIELD_RE.pattern}")
+    return raw
+
+
+def _enum(raw: object, allowed: set[str], where: str, default: str) -> str:
+    if raw is None:
+        return default
+    if not isinstance(raw, str) or raw not in allowed:
+        fail("CFG_SCHEMA", f"{where} must be one of: {', '.join(sorted(allowed))}")
+    return raw
+
+
+def _parse_frontmatter_rule(base: Path, raw: object) -> FrontmatterRule:
+    if not isinstance(raw, dict):
+        fail("CFG_SCHEMA", "check.frontmatter must be a table")
+    _reject_unknown(
+        raw,
+        {"files", "require", "status_field", "status_values", "bom", "status_review", "updated_field", "owners"},
+        "check.frontmatter",
+    )
+    files_raw = raw.get("files")
+    if files_raw is None:
+        fail("CFG_SCHEMA", "check.frontmatter.files is required")
+    patterns = _list_of_strings(files_raw, "check.frontmatter.files")
+    if not patterns:
+        fail("CFG_SCHEMA", "check.frontmatter.files must not be empty")
+    files = _expand_check_files(base, patterns, [], [])
+
+    status_field = _validate_field(raw.get("status_field", "status"), "check.frontmatter.status_field")
+    updated_field = _validate_field(raw.get("updated_field", "updated"), "check.frontmatter.updated_field")
+    status_values = _list_of_strings(raw.get("status_values"), "check.frontmatter.status_values")
+    require = _list_of_strings(raw.get("require"), "check.frontmatter.require")
+    for field_name in require:
+        _validate_field(field_name, "check.frontmatter.require")
+    bom = _enum(raw.get("bom"), {"ignore", "warn", "error"}, "check.frontmatter.bom", "warn")
+    status_review = _enum(
+        raw.get("status_review"), {"off", "warn", "error"}, "check.frontmatter.status_review", "off"
+    )
+
+    owners_raw = raw.get("owners", [])
+    if not isinstance(owners_raw, list):
+        fail("CFG_SCHEMA", "check.frontmatter.owners must be an array of tables")
+    owners: list[OwnerRule] = []
+    for index, item in enumerate(owners_raw):
+        if not isinstance(item, dict):
+            fail("CFG_SCHEMA", f"check.frontmatter.owners[{index}] must be a table")
+        _reject_unknown(item, {"owner", "field", "applies_to"}, f"check.frontmatter.owners[{index}]")
+        owner = _resolve_file(
+            base, item.get("owner"), suffix=".md", where=f"check.frontmatter.owners[{index}].owner"
+        )
+        field_name = _validate_field(item.get("field"), f"check.frontmatter.owners[{index}].field")
+        applies = _list_of_strings(item.get("applies_to"), f"check.frontmatter.owners[{index}].applies_to")
+        if not applies:
+            fail("CFG_SCHEMA", f"check.frontmatter.owners[{index}].applies_to must not be empty")
+        owners.append(
+            OwnerRule(
+                owner=owner,
+                owner_rel=_relative(base, owner),
+                field=field_name,
+                applies_to=_expand_check_files(base, applies, [], []),
+            )
+        )
+
+    return FrontmatterRule(
+        files=files,
+        status_field=status_field,
+        status_values=status_values,
+        require=require,
+        bom=bom,
+        status_review=status_review,
+        updated_field=updated_field,
+        owners=owners,
+    )
+
+
+def _parse_freshness_rules(base: Path, raw: object) -> list[FreshnessRule]:
+    if raw is None:
+        return []
+    if not isinstance(raw, list):
+        fail("CFG_SCHEMA", "check.freshness must be an array of tables")
+    rules: list[FreshnessRule] = []
+    for index, item in enumerate(raw):
+        if not isinstance(item, dict):
+            fail("CFG_SCHEMA", f"check.freshness[{index}] must be a table")
+        _reject_unknown(item, {"doc", "field", "changelog"}, f"check.freshness[{index}]")
+        doc = _resolve_file(base, item.get("doc"), suffix=".md", where=f"check.freshness[{index}].doc")
+        changelog = _resolve_file(
+            base, item.get("changelog"), suffix=".md", where=f"check.freshness[{index}].changelog"
+        )
+        field_name = _validate_field(item.get("field"), f"check.freshness[{index}].field")
+        rules.append(
+            FreshnessRule(
+                doc=doc,
+                doc_rel=_relative(base, doc),
+                field=field_name,
+                changelog=changelog,
+                changelog_rel=_relative(base, changelog),
+            )
+        )
+    return rules
+
+
 def load_config(path: str | Path) -> Config:
     config_path = Path(path).resolve()
     data = _read_toml(config_path)
@@ -183,11 +319,6 @@ def load_config(path: str | Path) -> Config:
     blocks_raw = data.get("blocks", [])
     if not isinstance(facts_raw, list) or not isinstance(blocks_raw, list):
         fail("CFG_SCHEMA", "facts and blocks must be arrays of tables", path=str(config_path))
-    if not facts_raw:
-        fail("CFG_SCHEMA", "at least one [[facts]] entry is required", path=str(config_path))
-    if not blocks_raw:
-        fail("CFG_SCHEMA", "at least one [[blocks]] entry is required", path=str(config_path))
-
     facts: dict[str, Fact] = {}
     for index, item in enumerate(facts_raw):
         if not isinstance(item, dict):
@@ -232,7 +363,7 @@ def load_config(path: str | Path) -> Config:
         check_raw = {}
     if not isinstance(check_raw, dict):
         fail("CFG_SCHEMA", "check must be a table", path=str(config_path))
-    _reject_unknown(check_raw, {"files", "exclude"}, "check")
+    _reject_unknown(check_raw, {"files", "exclude", "frontmatter", "freshness"}, "check")
     files_raw = check_raw.get("files")
     patterns = None if files_raw is None else _list_of_strings(files_raw, "check.files")
     exclude = _list_of_strings(check_raw.get("exclude"), "check.exclude")
@@ -244,6 +375,18 @@ def load_config(path: str | Path) -> Config:
         if block.file not in default_files:
             default_files.append(block.file)
     check_files = _expand_check_files(base, patterns, default_files, exclude)
+    frontmatter = (
+        _parse_frontmatter_rule(base, check_raw.get("frontmatter"))
+        if check_raw.get("frontmatter") is not None
+        else None
+    )
+    freshness = _parse_freshness_rules(base, check_raw.get("freshness"))
+    if not facts and not blocks and frontmatter is None and not freshness:
+        fail(
+            "CFG_SCHEMA",
+            "config needs at least one facts/block pair or a check rule",
+            path=str(config_path),
+        )
 
     return Config(
         path=config_path,
@@ -253,5 +396,7 @@ def load_config(path: str | Path) -> Config:
         blocks=blocks,
         check_files=check_files,
         exclude=exclude,
+        frontmatter=frontmatter,
+        freshness=freshness,
     )
 
