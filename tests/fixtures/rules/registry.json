@@ -1,0 +1,11 @@
+{
+  "facts": [
+    {
+      "id": "f1",
+      "paths": [
+        { "root": "repo", "ref": "docs/README.md" },
+        { "root": "repo", "ref": "missing.md" }
+      ]
+    }
+  ]
+}

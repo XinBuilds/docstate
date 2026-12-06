@@ -1,0 +1,43 @@
+version = 1
+dialect = "scalar-v1"
+
+[check]
+files = []
+
+[[check.required]]
+files = ["docs/README.md"]
+severity = "warn"
+items = [
+  { name = "目标客户", any = ["目标客户|目标用户"] },
+  { name = "未决事项", any = ["未决事项"] },
+]
+
+[[check.required]]
+files = ["docs/none/*.md"]
+severity = "warn"
+items = [{ name = "空规则", any = ["x"] }]
+
+[[check.key_scope]]
+key = "project_stage"
+files = ["docs/**/*.md"]
+allow = ["docs/README.md"]
+severity = "warn"
+
+[[check.references]]
+registry = "registry.json"
+repo_root = "."
+severity = "warn"
+
+[[check.frontmatter_types]]
+registry = "schemas/doc-types.json"
+schema_dir = "schemas"
+root = "docs"
+types = ["doc"]
+severity = "warn"
+
+[[check.catalog]]
+index = "catalog/index.md"
+dir = "catalog"
+todo_heading = "待补 README"
+forbid_row_keys = ["project_stage"]
+severity = "warn"

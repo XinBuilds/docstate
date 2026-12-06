@@ -82,6 +82,59 @@ class ForbiddenRule:
 
 
 @dataclass(frozen=True)
+class RequiredItem:
+    name: str
+    any: tuple[re.Pattern[str], ...]
+    all: tuple[re.Pattern[str], ...]
+
+
+@dataclass(frozen=True)
+class RequiredRule:
+    files: list[Path]
+    items: list[RequiredItem]
+    severity: str
+
+
+@dataclass(frozen=True)
+class KeyScopeRule:
+    files: list[Path]
+    allow: list[Path]
+    key: str
+    severity: str
+
+
+@dataclass(frozen=True)
+class ReferenceRule:
+    registry: Path
+    registry_rel: str
+    roots: dict[str, Path]
+    severity: str
+
+
+@dataclass(frozen=True)
+class FrontmatterTypesRule:
+    registry: Path
+    registry_rel: str
+    schema_dir: Path
+    root: Path
+    root_rel: str
+    types: tuple[str, ...]
+    exclude: tuple[str, ...]
+    severity: str
+
+
+@dataclass(frozen=True)
+class CatalogRule:
+    index: Path
+    index_rel: str
+    directory: Path
+    directory_rel: str
+    todo_heading: str
+    forbid_row_keys: tuple[str, ...]
+    severity: str
+
+
+@dataclass(frozen=True)
 class Config:
     path: Path
     base: Path
@@ -94,6 +147,11 @@ class Config:
     freshness: list[FreshnessRule]
     anchors: list[AnchorRule]
     forbidden: list[ForbiddenRule]
+    required: list[RequiredRule]
+    key_scope: list[KeyScopeRule]
+    references: list[ReferenceRule]
+    frontmatter_types: list[FrontmatterTypesRule]
+    catalog: list[CatalogRule]
 
 
 def _read_toml(path: Path) -> dict:
@@ -502,6 +560,203 @@ def _parse_forbidden_rules(base: Path, raw: object) -> list[ForbiddenRule]:
     return rules
 
 
+def _compile_multiline(raw: object, where: str) -> re.Pattern[str]:
+    if not isinstance(raw, str) or not raw:
+        fail("CFG_SCHEMA", f"{where} must be a non-empty string")
+    try:
+        return re.compile(raw, re.MULTILINE)
+    except re.error as exc:
+        fail("CFG_SCHEMA", f"{where} is not a valid regular expression: {exc}")
+
+
+def _parse_required_rules(base: Path, raw: object) -> list[RequiredRule]:
+    if raw is None:
+        return []
+    if not isinstance(raw, list):
+        fail("CFG_SCHEMA", "check.required must be an array of tables")
+    rules: list[RequiredRule] = []
+    for index, item in enumerate(raw):
+        where = f"check.required[{index}]"
+        if not isinstance(item, dict):
+            fail("CFG_SCHEMA", f"{where} must be a table")
+        _reject_unknown(item, {"files", "exclude", "severity", "items"}, where)
+        patterns = _list_of_strings(item.get("files"), f"{where}.files")
+        if not patterns:
+            fail("CFG_SCHEMA", f"{where}.files must not be empty")
+        exclude = _list_of_strings(item.get("exclude"), f"{where}.exclude")
+        for value in exclude:
+            _check_pattern(value, f"{where}.exclude")
+        items_raw = item.get("items")
+        if not isinstance(items_raw, list) or not items_raw:
+            fail("CFG_SCHEMA", f"{where}.items must be a non-empty array of tables")
+        items: list[RequiredItem] = []
+        for item_index, entry in enumerate(items_raw):
+            item_where = f"{where}.items[{item_index}]"
+            if not isinstance(entry, dict):
+                fail("CFG_SCHEMA", f"{item_where} must be a table")
+            _reject_unknown(entry, {"name", "any", "all"}, item_where)
+            name = entry.get("name")
+            if not isinstance(name, str) or not name.strip():
+                fail("CFG_SCHEMA", f"{item_where}.name must be a non-empty string")
+            any_raw = _list_of_strings(entry.get("any"), f"{item_where}.any")
+            all_raw = _list_of_strings(entry.get("all"), f"{item_where}.all")
+            if not any_raw and not all_raw:
+                fail("CFG_SCHEMA", f"{item_where} needs any or all patterns")
+            items.append(
+                RequiredItem(
+                    name=name,
+                    any=tuple(_compile_multiline(value, f"{item_where}.any") for value in any_raw),
+                    all=tuple(_compile_multiline(value, f"{item_where}.all") for value in all_raw),
+                )
+            )
+        severity = _enum(item.get("severity"), {"warn", "error"}, f"{where}.severity", "error")
+        rules.append(
+            RequiredRule(
+                files=_expand_check_files(base, patterns, [], exclude),
+                items=items,
+                severity=severity,
+            )
+        )
+    return rules
+
+
+def _parse_key_scope_rules(base: Path, raw: object) -> list[KeyScopeRule]:
+    if raw is None:
+        return []
+    if not isinstance(raw, list):
+        fail("CFG_SCHEMA", "check.key_scope must be an array of tables")
+    rules: list[KeyScopeRule] = []
+    for index, item in enumerate(raw):
+        where = f"check.key_scope[{index}]"
+        if not isinstance(item, dict):
+            fail("CFG_SCHEMA", f"{where} must be a table")
+        _reject_unknown(item, {"files", "allow", "exclude", "key", "severity"}, where)
+        patterns = _list_of_strings(item.get("files"), f"{where}.files")
+        if not patterns:
+            fail("CFG_SCHEMA", f"{where}.files must not be empty")
+        allow_patterns = _list_of_strings(item.get("allow"), f"{where}.allow")
+        if not allow_patterns:
+            fail("CFG_SCHEMA", f"{where}.allow must not be empty")
+        exclude = _list_of_strings(item.get("exclude"), f"{where}.exclude")
+        for value in exclude:
+            _check_pattern(value, f"{where}.exclude")
+        severity = _enum(item.get("severity"), {"warn", "error"}, f"{where}.severity", "error")
+        rules.append(
+            KeyScopeRule(
+                files=_expand_check_files(base, patterns, [], exclude),
+                allow=_expand_check_files(base, allow_patterns, [], []),
+                key=_validate_field(item.get("key"), f"{where}.key"),
+                severity=severity,
+            )
+        )
+    return rules
+
+
+def _parse_reference_rules(base: Path, raw: object) -> list[ReferenceRule]:
+    if raw is None:
+        return []
+    if not isinstance(raw, list):
+        fail("CFG_SCHEMA", "check.references must be an array of tables")
+    rules: list[ReferenceRule] = []
+    for index, item in enumerate(raw):
+        where = f"check.references[{index}]"
+        if not isinstance(item, dict):
+            fail("CFG_SCHEMA", f"{where} must be a table")
+        _reject_unknown(item, {"registry", "repo_root", "external_root", "vault_root", "severity"}, where)
+        registry = _resolve_fact(base, item.get("registry"), where=f"{where}.registry")
+        repo_raw = item.get("repo_root")
+        if repo_raw is None:
+            repo = registry.parent.parent
+        else:
+            repo = _resolve_dir(base, repo_raw, f"{where}.repo_root")
+        roots = {"repo": repo}
+        external_raw = item.get("external_root")
+        if external_raw is not None:
+            roots["external"] = _resolve_dir(base, external_raw, f"{where}.external_root")
+        vault_raw = item.get("vault_root")
+        if vault_raw is not None:
+            roots["vault"] = _resolve_dir(base, vault_raw, f"{where}.vault_root")
+        severity = _enum(item.get("severity"), {"warn", "error"}, f"{where}.severity", "error")
+        rules.append(
+            ReferenceRule(
+                registry=registry,
+                registry_rel=(
+                    registry.relative_to(base).as_posix()
+                    if registry == base or base in registry.parents
+                    else str(registry)
+                ),
+                roots=roots,
+                severity=severity,
+            )
+        )
+    return rules
+
+
+def _parse_frontmatter_types_rules(base: Path, raw: object) -> list[FrontmatterTypesRule]:
+    if raw is None:
+        return []
+    if not isinstance(raw, list):
+        fail("CFG_SCHEMA", "check.frontmatter_types must be an array of tables")
+    rules: list[FrontmatterTypesRule] = []
+    for index, item in enumerate(raw):
+        where = f"check.frontmatter_types[{index}]"
+        if not isinstance(item, dict):
+            fail("CFG_SCHEMA", f"{where} must be a table")
+        _reject_unknown(item, {"registry", "schema_dir", "root", "exclude", "types", "severity"}, where)
+        registry = _resolve_file(base, item.get("registry"), suffix=".json", where=f"{where}.registry")
+        schema_dir = _resolve_dir(base, item.get("schema_dir"), f"{where}.schema_dir")
+        root_raw = item.get("root", ".")
+        root = _resolve_dir(base, root_raw, f"{where}.root")
+        exclude = _list_of_strings(item.get("exclude"), f"{where}.exclude")
+        types = tuple(_list_of_strings(item.get("types"), f"{where}.types"))
+        severity = _enum(item.get("severity"), {"warn", "error"}, f"{where}.severity", "error")
+        rules.append(
+            FrontmatterTypesRule(
+                registry=registry,
+                registry_rel=_relative(base, registry),
+                schema_dir=schema_dir,
+                root=root,
+                root_rel=(_relative(base, root) if root == base or base in root.parents else str(root)),
+                types=types,
+                exclude=tuple(exclude),
+                severity=severity,
+            )
+        )
+    return rules
+
+
+def _parse_catalog_rules(base: Path, raw: object) -> list[CatalogRule]:
+    if raw is None:
+        return []
+    if not isinstance(raw, list):
+        fail("CFG_SCHEMA", "check.catalog must be an array of tables")
+    rules: list[CatalogRule] = []
+    for index, item in enumerate(raw):
+        where = f"check.catalog[{index}]"
+        if not isinstance(item, dict):
+            fail("CFG_SCHEMA", f"{where} must be a table")
+        _reject_unknown(item, {"index", "dir", "todo_heading", "forbid_row_keys", "severity"}, where)
+        index_file = _resolve_file(base, item.get("index"), suffix=".md", where=f"{where}.index")
+        directory = _resolve_dir(base, item.get("dir"), f"{where}.dir")
+        todo_heading = item.get("todo_heading", "待补 README")
+        if not isinstance(todo_heading, str) or not todo_heading:
+            fail("CFG_SCHEMA", f"{where}.todo_heading must be a non-empty string")
+        forbid = tuple(_list_of_strings(item.get("forbid_row_keys"), f"{where}.forbid_row_keys"))
+        severity = _enum(item.get("severity"), {"warn", "error"}, f"{where}.severity", "error")
+        rules.append(
+            CatalogRule(
+                index=index_file,
+                index_rel=_relative(base, index_file),
+                directory=directory,
+                directory_rel=_relative(base, directory),
+                todo_heading=todo_heading,
+                forbid_row_keys=forbid,
+                severity=severity,
+            )
+        )
+    return rules
+
+
 def load_config(path: str | Path) -> Config:
     config_path = Path(path).resolve()
     data = _read_toml(config_path)
@@ -570,7 +825,21 @@ def load_config(path: str | Path) -> Config:
     if not isinstance(check_raw, dict):
         fail("CFG_SCHEMA", "check must be a table", path=str(config_path))
     _reject_unknown(
-        check_raw, {"files", "exclude", "frontmatter", "freshness", "anchors", "forbidden"}, "check"
+        check_raw,
+        {
+            "files",
+            "exclude",
+            "frontmatter",
+            "freshness",
+            "anchors",
+            "forbidden",
+            "required",
+            "key_scope",
+            "references",
+            "frontmatter_types",
+            "catalog",
+        },
+        "check",
     )
     files_raw = check_raw.get("files")
     patterns = None if files_raw is None else _list_of_strings(files_raw, "check.files")
@@ -591,7 +860,26 @@ def load_config(path: str | Path) -> Config:
     freshness = _parse_freshness_rules(base, check_raw.get("freshness"))
     anchors = _parse_anchor_rules(base, check_raw.get("anchors"))
     forbidden = _parse_forbidden_rules(base, check_raw.get("forbidden"))
-    if not facts and not blocks and frontmatter is None and not freshness and not anchors and not forbidden:
+    required = _parse_required_rules(base, check_raw.get("required"))
+    key_scope = _parse_key_scope_rules(base, check_raw.get("key_scope"))
+    references = _parse_reference_rules(base, check_raw.get("references"))
+    frontmatter_types = _parse_frontmatter_types_rules(base, check_raw.get("frontmatter_types"))
+    catalog = _parse_catalog_rules(base, check_raw.get("catalog"))
+    if not any(
+        [
+            facts,
+            blocks,
+            frontmatter,
+            freshness,
+            anchors,
+            forbidden,
+            required,
+            key_scope,
+            references,
+            frontmatter_types,
+            catalog,
+        ]
+    ):
         fail(
             "CFG_SCHEMA",
             "config needs at least one facts/block pair or a check rule",
@@ -610,5 +898,10 @@ def load_config(path: str | Path) -> Config:
         freshness=freshness,
         anchors=anchors,
         forbidden=forbidden,
+        required=required,
+        key_scope=key_scope,
+        references=references,
+        frontmatter_types=frontmatter_types,
+        catalog=catalog,
     )
 

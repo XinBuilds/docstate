@@ -1,0 +1,8 @@
+{
+  "requireFrontmatter": false,
+  "required": ["title"],
+  "optional": ["project_stage", "status", "created"],
+  "enums": { "status": ["draft", "review"] },
+  "valueAliases": { "status": { "done": "draft" } },
+  "dateFields": ["created"]
+}

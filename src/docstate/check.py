@@ -10,6 +10,7 @@ from .config import AnchorRule, Config, ForbiddenRule, FreshnessRule, Frontmatte
 from .errors import fail
 from .frontmatter import parse_frontmatter
 from .render import BlockRender, PreparedFile, prepare
+from . import rules as extra_rules
 from .scan import iter_scan_lines
 
 LINK_RE = re.compile(r"!?\[[^\]]*\]\(([^)]*)\)")
@@ -63,6 +64,21 @@ class CheckResult:
     files: int
     blocks: int
     coverage: dict[str, int]
+    details: list[dict]
+
+
+def _from_rule_issues(issues: list[dict]) -> list[Finding]:
+    return [
+        Finding(
+            kind=item["kind"],
+            path=item["path"],
+            line=item["line"],
+            field=item["field"],
+            message=item["message"],
+            severity="warning" if item["severity"] == "warn" else item["severity"],
+        )
+        for item in issues
+    ]
 
 
 def _compare_block(item: BlockRender, display: str) -> Finding | None:
@@ -522,6 +538,7 @@ def check_project(config: Config) -> CheckResult:
     block_count = 0
     examined: set[Path] = {item.path for item in prepared}
     coverage: dict[str, int] = {}
+    details: list[dict] = []
     if config.blocks:
         coverage["blocks"] = len(prepared)
     for item in prepared:
@@ -563,7 +580,74 @@ def check_project(config: Config) -> CheckResult:
         findings.extend(_forbidden_findings(rule, config.base))
     if forbidden_files:
         coverage["forbidden"] = forbidden_files
+    for rule in config.required:
+        examined.update(rule.files)
+        found = extra_rules.required_issues(rule, config.base)
+        findings.extend(_from_rule_issues(found))
+        details.append({"rule": "required", "files": len(rule.files), "findings": len(found)})
+    if config.required:
+        coverage["required"] = sum(len(rule.files) for rule in config.required)
+    for rule in config.key_scope:
+        examined.update(rule.files)
+        found = extra_rules.key_scope_issues(rule, config.base)
+        findings.extend(_from_rule_issues(found))
+        details.append(
+            {
+                "rule": "key_scope",
+                "key": rule.key,
+                "files": len(rule.files),
+                "findings": len(found),
+            }
+        )
+    if config.key_scope:
+        coverage["key_scope"] = sum(len(rule.files) for rule in config.key_scope)
+    pointer_total = 0
+    for rule in config.references:
+        examined.add(rule.registry)
+        found, pointers = extra_rules.reference_issues(rule, config.base)
+        pointer_total += pointers
+        findings.extend(_from_rule_issues(found))
+        details.append(
+            {
+                "rule": "references",
+                "registry": rule.registry_rel,
+                "pointers": pointers,
+                "findings": len(found),
+            }
+        )
+    if config.references:
+        coverage["references"] = pointer_total
+    type_files = 0
+    for rule in config.frontmatter_types:
+        found, scanned, type_counts = extra_rules.frontmatter_types_issues(rule, config.base)
+        examined.update(scanned)
+        type_files += len(scanned)
+        findings.extend(_from_rule_issues(found))
+        details.append(
+            {
+                "rule": "frontmatter_types",
+                "files": len(scanned),
+                "types": type_counts,
+                "findings": len(found),
+            }
+        )
+    if config.frontmatter_types:
+        coverage["frontmatter_types"] = type_files
+    for rule in config.catalog:
+        examined.add(rule.index)
+        found, rows, dirs = extra_rules.catalog_issues(rule, config.base)
+        findings.extend(_from_rule_issues(found))
+        details.append(
+            {
+                "rule": "catalog",
+                "index": rule.index_rel,
+                "rows": rows,
+                "dirs": dirs,
+                "findings": len(found),
+            }
+        )
+        coverage["catalog_rows"] = coverage.get("catalog_rows", 0) + rows
 
     findings.sort(key=lambda item: (item.path, item.line, item.block_id))
-    return CheckResult(findings, len(examined), block_count, coverage)
+    return CheckResult(findings, len(examined), block_count, coverage, details)
 

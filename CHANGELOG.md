@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.3.0 - 2026-12-07
+
+- Add `docstate doctor`: per-check coverage, distinct file count, finding counts, and a warning for rules that match zero files. `--json` returns `coverage`, `checks`, and `zero_coverage`.
+- Add `[[check.required]]`: required text patterns per file set. An item passes when any `any` pattern matches or every `all` pattern matches.
+- Add `[[check.key_scope]]`: a frontmatter key is only allowed in files matching `allow`.
+- Add `[[check.references]]`: resolve every path pointer in a guardrails `registry.json` (`facts[].paths`, `facts[].truth`, `facts[].copies`, `contracts[].schema`) against `repo` / `external` / `vault` roots.
+- Add `[[check.frontmatter_types]]`: classify documents with a `doc-types.json` glob registry and validate each type against `<type>.json` (required, requireOneOf, deprecated, unknown keys, enums with aliases, date fields).
+- Add `[[check.catalog]]`: compare an index page with a directory tree — registered rows, stale rows, duplicate slugs, missing entries, todo entries, and README title drift.
+- Add `.pre-commit-hooks.yaml` so `pre-commit` can run `docstate check --strict` with one `repo:` entry.
+- `--json` `coverage` now includes the new checks (`required`, `key_scope`, `references`, `frontmatter_types`, `catalog_rows`).
+
 ## 0.2.7 - 2026-12-06
 
 - `check --json`: `files` now counts distinct documents examined across all configured checks, not only files containing generated blocks. Add `coverage` with per-check counts (`blocks`, `frontmatter`, `freshness`, `anchors`, `forbidden`) so frontmatter-only configs no longer report `files: 0`.

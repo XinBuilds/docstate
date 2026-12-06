@@ -32,6 +32,10 @@ def _parser() -> argparse.ArgumentParser:
     check_parser.add_argument("--config", default="docstate.toml", help="path to docstate.toml")
     check_parser.add_argument("--strict", action="store_true", help="exit 1 when findings exist")
     check_parser.add_argument("--json", action="store_true", help="print findings as JSON")
+
+    doctor_parser = subparsers.add_parser("doctor", help="show what each configured check covers")
+    doctor_parser.add_argument("--config", default="docstate.toml", help="path to docstate.toml")
+    doctor_parser.add_argument("--json", action="store_true", help="print the report as JSON")
     return parser
 
 
@@ -47,6 +51,43 @@ def main(argv: list[str] | None = None) -> int:
 
     try:
         config = load_config(args.config)
+        if args.command == "doctor":
+            result = check_project(config)
+            def empty(detail: dict) -> bool:
+                if detail["rule"] == "references":
+                    return detail.get("pointers", 0) == 0
+                if detail["rule"] == "catalog":
+                    return detail.get("rows", 0) == 0 or detail.get("dirs", 0) == 0
+                return detail.get("files", 0) == 0
+
+            zero = [detail for detail in result.details if empty(detail)]
+            errors = sum(1 for finding in result.findings if finding.severity == "error")
+            warnings = sum(1 for finding in result.findings if finding.severity == "warning")
+            if args.json:
+                print(
+                    json.dumps(
+                        {
+                            "config": str(config.path),
+                            "dialect": config.dialect,
+                            "files": result.files,
+                            "coverage": result.coverage,
+                            "checks": result.details,
+                            "counts": {"error": errors, "warning": warnings},
+                            "zero_coverage": zero,
+                        },
+                        ensure_ascii=False,
+                    )
+                )
+                return 0
+            print(f"config: {config.path} · dialect {config.dialect}")
+            for key, value in result.coverage.items():
+                print(f"  {key:<18} {value}")
+            print(f"  files              {result.files} distinct")
+            print(f"  findings           {len(result.findings)} (error {errors} / warning {warnings})")
+            for detail in zero:
+                label = detail.get("key") or detail.get("registry") or detail.get("index") or detail["rule"]
+                print(f"warning: {detail['rule']} ({label}) matched 0 files")
+            return 0
         if args.command == "render":
             changed, blocks = render_project(config)
             print(f"render: {len(changed)} files changed, {blocks} blocks")

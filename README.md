@@ -106,12 +106,37 @@ To make drift fail in CI, add two steps:
 | Key | Meaning |
 | --- | --- |
 | `version` | Config format version. Must be `1`. |
-| `dialect` | Template dialect. The only supported value in v0.1 is `scalar-v1`. |
+| `dialect` | Template dialect: `scalar-v1` or `scalar-v2`. |
 | `[[facts]]` | `id` (identifier) and `path` (JSON file). Paths are relative to the config file; fact files may live outside the config directory and are read-only. |
 | `[[blocks]]` | `id`, `file` (Markdown document), `facts` (facts id), `template` (Markdown template). |
 | `[check]` | `files`: glob patterns for relative-link checking. `exclude`: glob patterns to skip. Defaults to the block documents when `files` is omitted. |
+| `[check.frontmatter]` | Status vocabulary, required fields, BOM, and status-review rules for one file set. |
+| `[[check.freshness]]` | A date field must not be older than the newest dated heading in a changelog. |
+| `[[check.anchors]]` | A commit anchor in the document must match an external repository. |
+| `[[check.forbidden]]` | Status phrases are reported outside an allow list. |
+| `[[check.required]]` | Required text patterns per document. Each item passes when any `any` pattern matches, or when every `all` pattern matches. |
+| `[[check.key_scope]]` | A frontmatter key is only allowed in files matching `allow`. |
+| `[[check.references]]` | Every path pointer in a guardrails `registry.json` must resolve, using `repo` / `external` / `vault` roots. |
+| `[[check.frontmatter_types]]` | Classify documents by a `doc-types.json` glob registry and validate each type with `<type>.json` (required, optional, deprecated, enums, date fields). |
+| `[[check.catalog]]` | An index page and its directory tree must agree: rows, todo entries, duplicate slugs, and README titles. |
 
 Identifiers match `[A-Za-z0-9][A-Za-z0-9_-]{0,63}`. Paths must be relative and must not escape the config directory, except fact paths, which may point to a read-only JSON file elsewhere. `facts` must end in `.json`; `file` and `template` must end in `.md`. Symlinks are rejected.
+
+### Coverage report
+
+`docstate doctor --config docstate.toml` prints how many files each configured check covers and warns when a rule matches zero files, which usually means a broken glob. `--json` returns the same report with `coverage`, per-rule `checks`, and `zero_coverage`.
+
+### pre-commit
+
+```yaml
+repos:
+  - repo: https://github.com/XinBuilds/docstate
+    rev: v0.3.0
+    hooks:
+      - id: docstate
+```
+
+The hook runs `docstate check --strict` from the repository root and ignores the file list, because docstate reads its own config.
 
 ## Templates
 
@@ -279,10 +304,10 @@ Work is gated on real use rather than a release calendar. A capability moves int
 | Area | Status | Trigger to start |
 | --- | --- | --- |
 | Windows support | Done | CI passes on `windows-latest` for Python 3.11–3.13 (2026-12-06) |
-| Config doctor (`docstate doctor`) | Waiting | A rule silently matches zero files, so a broken glob looks green |
-| pre-commit hook definition | Ready (next release) | Users add `repo: https://github.com/XinBuilds/docstate` instead of copying a template |
+| Config doctor (`docstate doctor`) | Done (0.3.0) | Reports per-check coverage and zero-match rules |
+| pre-commit hook definition | Done (0.3.0) | `.pre-commit-hooks.yaml` ships with the package |
 | `status_review --since <ref>` | Waiting | A PR flow needs a base ref other than `HEAD~1` |
-| Reference and catalog rules | Waiting | A registry path or an index page drifts from disk |
+| Reference and catalog rules | Done (0.3.0) | `[[check.references]]`, `[[check.catalog]]`, `[[check.required]]`, `[[check.key_scope]]`, `[[check.frontmatter_types]]` |
 | Conditional blocks (`if`) | Waiting | A real template must show a section only when a value exists |
 | More template syntax (nested loops, filters, indexing) | Not planned | Repeated hand-written Markdown that `for` cannot express |
 | Changed-files scope (`check --changed`) | Not planned | A full check becomes slow enough to hurt pre-commit |

@@ -1,0 +1,4 @@
+{
+  "version": 1,
+  "rules": [{ "type": "doc", "include": ["docs/**/*.md"] }]
+}

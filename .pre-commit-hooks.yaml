@@ -1,0 +1,7 @@
+- id: docstate
+  name: docstate check
+  description: Fail when generated blocks drift from their JSON facts
+  entry: docstate check --strict
+  language: python
+  pass_filenames: false
+  files: \.md$
