@@ -162,7 +162,7 @@ examples/basic/    runnable example used by the test suite
 templates/         config schema and optional linter samples
 ```
 
-Releases: bump `__version__` in `src/docstate/__init__.py`, update `CHANGELOG.md`, then tag `vX.Y.Z`. See [CHANGELOG.md](CHANGELOG.md).
+Releases: bump `__version__` in `src/docstate/__init__.py`, update `CHANGELOG.md`, then tag `vX.Y.Z`. See [RELEASING.md](RELEASING.md) for the full sync and release routine, and [CHANGELOG.md](CHANGELOG.md) for the history.
 
 ## License
 
