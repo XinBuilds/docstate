@@ -86,3 +86,32 @@ def test_rejects_symlinked_fact(copy_fixture, tmp_path):
         load_config(root / "docstate.toml")
     assert error.value.code == "CFG_PATH"
 
+
+
+def test_frontmatter_exclude_filters_matched_files(tmp_path):
+    (tmp_path / "docs").mkdir()
+    (tmp_path / "docs" / "keep.md").write_text("---\nstatus: draft\n---\n", encoding="utf-8")
+    (tmp_path / "docs" / "skip.md").write_text("# no status\n", encoding="utf-8")
+    (tmp_path / "README.md").write_text("# readme\n", encoding="utf-8")
+    config_path = tmp_path / "docstate.toml"
+    config_path.write_text(
+        'version = 1\ndialect = "scalar-v1"\n\n[check.frontmatter]\n'
+        'files = ["**/*.md"]\nexclude = ["docs/skip.md", "README.md"]\nrequire = ["status"]\n',
+        encoding="utf-8",
+    )
+    config = load_config(config_path)
+    assert config.frontmatter is not None
+    assert [p.relative_to(tmp_path).as_posix() for p in config.frontmatter.files] == ["docs/keep.md"]
+
+
+def test_frontmatter_exclude_rejects_parent_paths(tmp_path):
+    (tmp_path / "doc.md").write_text("---\nstatus: draft\n---\n", encoding="utf-8")
+    config_path = tmp_path / "docstate.toml"
+    config_path.write_text(
+        'version = 1\ndialect = "scalar-v1"\n\n[check.frontmatter]\n'
+        'files = ["*.md"]\nexclude = ["../outside.md"]\nrequire = ["status"]\n',
+        encoding="utf-8",
+    )
+    with pytest.raises(DocstateError) as error:
+        load_config(config_path)
+    assert error.value.code == "CFG_PATH"

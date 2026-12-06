@@ -183,3 +183,18 @@ def test_strict_fails_on_error_but_not_warning(tmp_path, capsys):
     write(doc, "---\nstatus: review\nupdated: 2026-12-01\n---\n\n<!-- BEGIN GENERATED: summary -->\nok\n<!-- END GENERATED: summary -->\n\ntwo\n")
     assert main(["check", "--config", str(tmp_path / "docstate.toml"), "--strict"]) == 1
     assert "error[status:updated]" in capsys.readouterr().out
+
+
+def test_excluded_file_produces_no_findings(tmp_path):
+    (tmp_path / "docs").mkdir()
+    write(tmp_path / "docs" / "keep.md", "---\nstatus: draft\n---\n# keep\n")
+    write(tmp_path / "docs" / "skip.md", "# no frontmatter\n")
+    config_path = tmp_path / "docstate.toml"
+    config_path.write_text(
+        'version = 1\ndialect = "scalar-v1"\n\n[check.frontmatter]\n'
+        'files = ["docs/**/*.md"]\nexclude = ["docs/skip.md"]\nrequire = ["status"]\n'
+        'status_values = ["draft", "review"]\n',
+        encoding="utf-8",
+    )
+    config = load_config(config_path)
+    assert _frontmatter_findings(config.frontmatter, tmp_path) == []

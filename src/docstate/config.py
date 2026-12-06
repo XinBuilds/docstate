@@ -233,7 +233,17 @@ def _parse_frontmatter_rule(base: Path, raw: object) -> FrontmatterRule:
         fail("CFG_SCHEMA", "check.frontmatter must be a table")
     _reject_unknown(
         raw,
-        {"files", "require", "status_field", "status_values", "bom", "status_review", "updated_field", "owners"},
+        {
+            "files",
+            "exclude",
+            "require",
+            "status_field",
+            "status_values",
+            "bom",
+            "status_review",
+            "updated_field",
+            "owners",
+        },
         "check.frontmatter",
     )
     files_raw = raw.get("files")
@@ -242,7 +252,10 @@ def _parse_frontmatter_rule(base: Path, raw: object) -> FrontmatterRule:
     patterns = _list_of_strings(files_raw, "check.frontmatter.files")
     if not patterns:
         fail("CFG_SCHEMA", "check.frontmatter.files must not be empty")
-    files = _expand_check_files(base, patterns, [], [])
+    exclude = _list_of_strings(raw.get("exclude"), "check.frontmatter.exclude")
+    for value in exclude:
+        _check_pattern(value, "check.frontmatter.exclude")
+    files = _expand_check_files(base, patterns, [], exclude)
 
     status_field = _validate_field(raw.get("status_field", "status"), "check.frontmatter.status_field")
     updated_field = _validate_field(raw.get("updated_field", "updated"), "check.frontmatter.updated_field")

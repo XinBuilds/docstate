@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.2.4 - 2026-12-06
+
+- Add `exclude` to `[check.frontmatter]`. Matched files are removed before any frontmatter check, the same way `[[check.forbidden]].exclude` works.
+- The vault uses it for the second parallel cell: `check-doc-status.mjs` and the docstate frontmatter rule must report the same missing-status, illegal-status, and BOM document sets.
+
 ## 0.2.3 - 2026-12-06
 
 - Add `docstate check --json`: files, blocks, error/warning counts, and every finding with severity/kind/path/line/field/message.

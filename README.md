@@ -27,14 +27,14 @@ pipx install docstate
 Pin a version:
 
 ```sh
-pipx install docstate==0.2.3
+pipx install docstate==0.2.4
 ```
 
 Or install from the GitHub tag / release:
 
 ```sh
-pipx install "git+https://github.com/XinBuilds/docstate.git@v0.2.3"
-pip install https://github.com/XinBuilds/docstate/releases/download/v0.2.3/docstate-0.2.3-py3-none-any.whl
+pipx install "git+https://github.com/XinBuilds/docstate.git@v0.2.4"
+pip install https://github.com/XinBuilds/docstate/releases/download/v0.2.4/docstate-0.2.4-py3-none-any.whl
 ```
 
 Or install from a checkout:
@@ -94,7 +94,7 @@ content here is replaced by render
 To make drift fail in CI, add two steps:
 
 ```yaml
-- run: pipx install docstate==0.2.3
+- run: pipx install docstate==0.2.4
 - run: docstate check --config docstate.toml --strict
 ```
 
@@ -195,6 +195,7 @@ Findings are printed as `path:line: error[kind:field]: message` or `warning[...]
 ```toml
 [check.frontmatter]
 files = ["docs/**/*.md"]
+exclude = ["docs/research/**", "docs/README.md"]
 require = ["status", "last_reviewed"]
 status_field = "status"
 status_values = ["draft", "review", "decided", "implemented", "superseded", "archived"]
@@ -215,6 +216,7 @@ changelog = "docs/CHANGELOG.md"
 
 Rules:
 
+- `exclude` removes matched files before any frontmatter check runs. Use it for directories or files that are not required to carry the metadata.
 - `require` fields must exist and be non-empty. `status_values`, when set, rejects other values.
 - `bom` reports a UTF-8 BOM; `warn` is the default, `ignore` disables it.
 - An owner declares the authoritative value of a field (for example `project_stage`). Other matched documents may omit the field, but if they set it, the value must match the owner.
