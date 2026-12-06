@@ -9,6 +9,7 @@ Generate Markdown blocks from JSON facts, and fail when the document drifts from
 
 - No runtime dependencies: Python 3.11+ standard library only.
 - Declarative: templates are plain Markdown files and configuration is TOML. No code lives inside documents.
+- Config-scoped: every check runs only on the paths matched by `docstate.toml`. One config can cover a tree of projects; files outside those globs are not checked.
 - Atomic: `render` validates every target file first and writes nothing if a marker is missing, duplicated, unpaired, or a JSON/template error is found.
 - Table rows: `scalar-v2` repeats a template body for each item in a JSON array.
 - Frontmatter: validate `status` values, owner `project_stage`, and content changes that skipped a status review.
