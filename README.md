@@ -279,13 +279,17 @@ Work is gated on real use rather than a release calendar. A capability moves int
 | Area | Status | Trigger to start |
 | --- | --- | --- |
 | Windows support | Done | CI passes on `windows-latest` for Python 3.11–3.13 (2026-12-06) |
+| Config doctor (`docstate doctor`) | Waiting | A rule silently matches zero files, so a broken glob looks green |
+| pre-commit hook definition | Ready (next release) | Users add `repo: https://github.com/XinBuilds/docstate` instead of copying a template |
+| `status_review --since <ref>` | Waiting | A PR flow needs a base ref other than `HEAD~1` |
+| Reference and catalog rules | Waiting | A registry path or an index page drifts from disk |
 | Conditional blocks (`if`) | Waiting | A real template must show a section only when a value exists |
 | More template syntax (nested loops, filters, indexing) | Not planned | Repeated hand-written Markdown that `for` cannot express |
 | Changed-files scope (`check --changed`) | Not planned | A full check becomes slow enough to hurt pre-commit |
 | Concurrent-render protection (lock file) | Not planned | Two writers run against the same tree |
 | External-link, anchor, and wikilink checks | Out of scope | Use lychee or your wiki's own linter |
 | GitHub Action / SARIF annotations | Waiting | An external CI user needs inline annotations |
-| Adoption helper (`init`) | Not planned | A second project needs generated blocks and the setup cost is measured |
+| Block discovery (`scan`) / adoption helper (`init`) | Not planned | A second project needs generated blocks and finding repeated facts by hand is the cost |
 | Validating the JSON producer | Out of scope | Test the script that produces the JSON |
 
 ## Development
